@@ -1,6 +1,28 @@
 {
   "publications": [
     {
+      "id": 108,
+      "authors": [
+        "Mantegazza, A.",
+        "Pernici, C.",
+        "Cacioppo, A.",
+        "Torres Garcia, R.",
+        "Bhagwan, J.R.",
+        "Broadbent, S.D.",
+        "Ferrari, E.",
+        "Rasponi, M.",
+        "Occhetta, P.",
+        "Visone, R."
+      ],
+      "title": "Development and Characterization of Mechanically Active Heart-On-Chip Models Generated From Atrial and Ventricular hiPSC-Derived Cardiomyocytes",
+      "journal": "Advanced Biology",
+      "year": 2026,
+      "volume": "10(12)",
+      "pages": "e70166",
+      "doi": "10.1002/adbi.70166",
+      "type": "Journal Article"
+    },
+    {
       "id": 107,
       "authors": [
         "Pignataro, A.M.",

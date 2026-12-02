@@ -1,6 +1,23 @@
 {
   "news": [
     {
+      "id": 40,
+      "date": "2026-12-01",
+      "title": "Atrial and Ventricular Heart-on-Chip Models Published in Advanced Biology",
+      "excerpt": "Cardiotoxicity is still one of the main reasons why drug candidates fail late in development, and the atria and the ventricles of the heart do not react to drugs in the same way. A study by MiMic Lab, the Politecnico di Milano spin-off BiomimX and Axol Bioscience, published open access in Advanced Biology, presents two chamber-specific heart-on-chip models — an atrial and a ventricular “uHeart” — built from human induced pluripotent stem cell-derived cardiomyocytes.\n\nAtrial or ventricular cardiomyocytes are mixed with human cardiac fibroblasts in a fibrin gel and cultured in the uBeat Stretch platform, which applies a cyclic strain that mimics the heartbeat (10% at 1 Hz), while the integrated µECG technology records the field potential of the beating tissue without labels and without external pacing. Mechanical stimulation made the difference: stimulated microtissues beat as a synchronous whole from day 5–6 of culture, whereas static controls needed 11 days, and contraction amplitude grew over time, up to fourfold in the atrial model.\n\nThe two models kept their identity. Atrial microtissues expressed sarcolipin and MYH6, ventricular ones MLC2-V and BIN1, and their electrical activity differed in beating period and spike amplitude. As a proof of concept, both were exposed to two potassium-channel blockers, with aspirin as a neutral control. Aspirin left the signals unchanged; dofetilide markedly prolonged repolarization in the ventricular model but not in the atrial one; 4-aminopyridine prolonged it in both at the highest dose. Both blockers triggered arrhythmic events, and only ventricular microtissues stopped beating at the higher concentrations — a chamber-specific difference that supports testing drug candidates on both models.\n\nThe study is co-first-authored by Dr. Alberto Mantegazza (MiMic Lab) and Caterina Pernici (BiomimX), with Alessandro Cacioppo (PhD student) and Rodrigo Torres Garcia of MiMic Lab, Jamie R. Bhagwan and Steven D. Broadbent (Axol Bioscience, Cambridge, UK), Erika Ferrari and Roberta Visone (BiomimX) and Prof. Marco Rasponi; Prof. Paola Occhetta is the corresponding author. The work was funded by the European Union through the ERC Starting Grant EvOoC.",
+      "tag": "Publication",
+      "link": "https://doi.org/10.1002/adbi.70166",
+      "image": "/images/news/Heart-on-Chip-AdvBio-2026/uHeart-atrial-ventricular-immunofluorescence.jpg",
+      "gallery": [
+        "/images/news/Heart-on-Chip-AdvBio-2026/uHeart-atrial-ventricular-immunofluorescence.jpg",
+        "/images/news/Heart-on-Chip-AdvBio-2026/uHeart-mechanical-stimulation-contractility.jpg"
+      ],
+      "captions": [
+        "Atrial and ventricular microtissues after 7 days of mechanical stimulation: both express cardiac troponin I (cTnI, green), while sarcolipin (SLN, magenta) and MYH6 mark the atrial model and MLC2-V (red) and BIN1 the ventricular one; arrows point to sarcomeric striations — Figure 3 of Mantegazza, Pernici et al., Adv. Biology 2026, e70166 (CC BY 4.0)",
+        "Experimental plan and effect of mechanical stimulation: stimulated (dynamic) atrial and ventricular microtissues synchronize days earlier than static controls and change their contractile properties over time — Figure 1 of Mantegazza, Pernici et al., Adv. Biology 2026, e70166 (CC BY 4.0)"
+      ]
+    },
+    {
       "id": 39,
       "date": "2026-10-27",
       "title": "A Tumour-on-Chip with Vessels and Nerves: Head and Neck Cancer Model Published in PNAS",
