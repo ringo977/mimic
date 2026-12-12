@@ -2,7 +2,7 @@
 
 > Documento di riferimento unico per chi gestisce il sito `www.mimic.polimi.it` e l'applicazione interna **Lab Manager** (`/lab`). Copre: come è fatto, come si aggiorna, come si pubblica, come si amministra il Lab Manager e il suo database, dove stanno gli accessi, cosa controllare periodicamente, cosa fare quando qualcosa si rompe.
 >
-> **Ultima revisione completa: 12 dicembre 2026**, verificata sul codice a quella data (commit `8364fe9`).
+> **Ultima revisione completa: 12 dicembre 2026**, verificata sul codice a quella data (commit `8364fe9`) e aggiornata lo stesso giorno dopo le correzioni che ne sono seguite: link ai PDF in Home, export ZIP dei PDF, codice di registrazione per chi rientra, allineamento degli altri documenti.
 >
 > **Come leggerlo.** Chi deve solo aggiungere una news o una pubblicazione legge le sezioni 8, 9, 11 e 15. Chi prende in mano tutto parte dalle sezioni 1–3 e poi segue l'indice. I nomi di pulsanti e pagine sono in inglese, come compaiono a schermo. "Da verificare" segnala ciò che non si può controllare dal repository (impostazioni di servizi esterni, stato del server).
 >
@@ -294,7 +294,7 @@ mimic/
 │   ├── gitlab-ci.root.yml        # CI del monorepo GitLab (copiata là a ogni sync)
 │   ├── ci-db-backup.sh           # Usato dal repository dei backup
 │   ├── create-lab-accounts.mjs   # Creazione di account in blocco
-│   └── supabase-*.sql            # 55 script del database (sezione 26)
+│   └── supabase-*.sql            # 56 script del database (sezione 26)
 │
 ├── supabase/
 │   ├── config.toml
@@ -649,7 +649,7 @@ Logica in `next.config.js`:
 - **Dati strutturati (JSON-LD):** organizzazione e sito in `app/layout.tsx`; i PI come persone in `app/team/page.tsx`.
 - **Anteprima social:** `public/images/og-default.png`.
 - **Google Search Console:** proprietà verificata con il meta tag in `app/layout.tsx` (`verification.google`). Controllare che la proprietà copra l'indirizzo con `www`.
-- **Dominio senza `www`:** `mimic.polimi.it` risponde anch'esso. Il reindirizzamento verso `www` è scritto in `public/.htaccess`, ma il server Polimi oggi ignora quel file ([sezione 14](#14-i-tre-canali-di-pubblicazione)).
+- **Dominio senza `www`:** `mimic.polimi.it` reindirizza a `www.mimic.polimi.it` (risposta 301, il percorso è conservato; verificato il 12/12/2026). Lo fa la configurazione del server, non il file `public/.htaccess`, che l'hosting ignora ([sezione 14](#14-i-tre-canali-di-pubblicazione)).
 
 ### Banner cookie
 `components/CookieConsent.tsx`. Due categorie: "Strictly necessary" (sempre attiva) e "Functional and Analytics" (spenta finché non si accetta). La scelta è salvata nel browser (`localStorage`, chiave `mimic-cookie-consent`), senza scadenza. Si riapre dal footer con **Privacy Settings**.
@@ -703,7 +703,13 @@ Impostazioni FTPS da **non cambiare** (sono nello script):
 - `lftp --norc`: ignora `~/.lftprc`, che potrebbe riattivare le opzioni sopra.
 - Niente mirror incrementale: su una cartella remota non vuota impiega ore.
 
-**Configurazione del server.** L'hosting ha `AllowOverride None`: il file `public/.htaccess` (reindirizzamento da `mimic.polimi.it` a `www`, intestazioni di sicurezza, pagina 404) viene caricato ma **ignorato** (verificato il 26/09/2026). Resta nel repository perché entri in funzione se ICT abilita gli override. Fino ad allora quelle impostazioni vanno chieste a ICT (`hosting@polimi.it`). Il vecchio reindirizzamento di `mimic.polimi.it` verso GitLab Pages non esiste più: il sito è servito da `htdocs-SSL/`.
+**Configurazione del server.** L'hosting ha `AllowOverride None`: il file `public/.htaccess` (reindirizzamento da `mimic.polimi.it` a `www`, intestazioni di sicurezza, pagina 404) viene caricato ma **ignorato** (verificato il 26/09/2026). Resta nel repository perché entri in funzione se ICT abilita gli override. Ciò che dipende dal server si chiede a ICT (`hosting@polimi.it`).
+
+Stato del server al 12/12/2026, controllato con `curl -sI`:
+- `https://mimic.polimi.it/...` risponde 301 verso `https://www.mimic.polimi.it/...`, conservando il percorso; `http://` passa a `https://`.
+- Le risposte portano le intestazioni `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`.
+- Tutto questo viene dalla configurazione di ICT, non da `.htaccess`: infatti manca `Permissions-Policy`, e una pagina inesistente riceve la pagina 404 standard di Apache invece di quella del sito (`/404.html`, che pure è sul server).
+- Il vecchio reindirizzamento di `mimic.polimi.it` verso GitLab Pages non esiste più: il sito è servito da `htdocs-SSL/`.
 
 ### 14.2 GitLab (copia e mirror)
 
@@ -1124,7 +1130,7 @@ Si apre dal menu (chi ha il permesso: [sezione 18](#18-ruoli-affiliazioni-e-perm
 **Users**
 - Nuova persona: nome, e-mail, ruolo, affiliazione, codice persona, data di inizio, supervisore (per MSc e Guest), training, flag Admin, sigla (massimo 4 caratteri), progetti, certificazioni con date.
 - **Archive as Alumni:** cancella le prenotazioni da oggi in poi, segna la data di fine, toglie il flag Admin, **elimina l'account di accesso**. Lo storico resta. È la strada normale quando qualcuno lascia il laboratorio.
-- **Reactivate:** riporta la persona tra gli attivi; dovrà rifare "Create account".
+- **Reactivate:** riporta la persona tra gli attivi; dovrà rifare "Create account" con il codice nuovo che compare nella sua scheda ([sezione 21](#21-compiti-ricorrenti-dellamministratore)).
 - **Delete permanently:** cancella la riga e l'account. Preferire l'archiviazione.
 - I messaggi di conferma ricordano ancora di disattivare l'account in Supabase: non serve più, lo fa il database.
 
@@ -1195,7 +1201,19 @@ unset SUPABASE_SERVICE_ROLE_KEY
 ```
 `elenco.csv` ha le colonne `name,email`. Lo script scrive accanto un file `...-created-<data>.csv` con le password provvisorie **in chiaro**: mandarle a ciascuno in privato e cancellare subito il file. La chiave `service_role` (Supabase → Project Settings → API) scavalca ogni regola: si usa solo così, sul proprio computer, mai in un file, in git o in chat.
 
-**Cambio di e-mail.** `node scripts/create-lab-accounts.mjs --rename vecchia@x.it=nuova@y.it` cambia l'e-mail dell'account (la password resta) e stampa il comando SQL per aggiornare anche l'anagrafica. Le due e-mail devono restare identiche.
+**Cambio di e-mail.** Due passi, perché le due e-mail devono restare identiche:
+1. `node scripts/create-lab-accounts.mjs --rename vecchia@x.it=nuova@y.it` cambia l'e-mail dell'account di accesso (la password resta);
+2. Admin Panel → Users → la persona → **Edit**: scrivere la stessa e-mail nuova nell'anagrafica.
+
+Il secondo passo si fa dall'app, non dal SQL Editor: lì un `UPDATE lab_users` viene rifiutato (vedi il riquadro qui sotto).
+
+> **`lab_users` dal SQL Editor.** Il trigger `trg_protect_lab_user_fields` lascia cambiare ruolo, stato, e-mail, affiliazione e collegamento all'account solo a una sessione da amministratore dell'app. Il SQL Editor non ha una sessione dell'app: un `UPDATE lab_users ...` risponde "Only lab admins can change management fields". Quasi tutto si fa da Admin Panel → Users. Per le rare correzioni che richiedono SQL (per esempio riallineare i collegamenti con `supabase-2026-11-diagnose-account-links.sql`) si mette in pausa il trigger per la durata del comando e lo si riattiva subito:
+> ```sql
+> ALTER TABLE lab_users DISABLE TRIGGER trg_protect_lab_user_fields;
+> -- ... l'UPDATE ...
+> ALTER TABLE lab_users ENABLE TRIGGER trg_protect_lab_user_fields;
+> ```
+> Le `INSERT` e le letture non sono toccate dal trigger.
 
 **Uscita dal laboratorio.** Admin Panel → Users → **Archive as Alumni**. Poi controllare:
 - strumenti di cui era responsabile (Admin Panel → Instruments);
@@ -1205,15 +1223,15 @@ unset SUPABASE_SERVICE_ROLE_KEY
 - pagina Team del sito pubblico;
 - condivisione del calendario Google.
 
-**Rientro di un alumno.** Admin Panel → Users → Alumni → **Reactivate**. La persona deve rifare "Create account" e le serve un codice. Se la scheda non lo mostra, lo si genera dal SQL Editor (comportamento dedotto dal codice, non ancora capitato):
+**Rientro di un alumno.** Admin Panel → Users → Alumni → **Reactivate**. L'archiviazione aveva eliminato il suo account: la persona rifà "Create account" con un **codice di registrazione nuovo**, che compare nella sua scheda (Users → la persona: "No login yet. Registration code ..."). La scheda legge il codice ogni volta che viene aperta: se subito dopo "Reactivate" non lo mostra ancora, chiuderla e riaprirla.
+
+La regola nel database (script `supabase-2026-12-signup-code-on-reactivation.sql`): un membro attivo senza account ha sempre un codice; chi ha un account, o è alumni, non ne ha. Un codice già emesso non viene mai sostituito. Per vedere chi è in attesa di registrarsi, con il codice da comunicare:
 ```sql
-INSERT INTO lab_signup_codes (user_id, code)
-SELECT id, upper(substr(md5(random()::text || clock_timestamp()::text), 1, 6))
-FROM   lab_users
-WHERE  lower(email) = lower('nome.cognome@polimi.it')
-ON CONFLICT (user_id) DO NOTHING
-RETURNING code;
+SELECT u.name, u.email, c.code, c.created_at
+FROM   lab_signup_codes c JOIN lab_users u ON u.id = c.user_id
+ORDER  BY u.name;
 ```
+Prima di quello script (dicembre 2026) chi rientrava restava senza codice e non poteva registrarsi.
 
 **Password dimenticata.**
 1. Prima strada: **Forgot password?** nella pagina di login. Dire di guardare anche nella posta indesiderata.
@@ -1415,7 +1433,7 @@ Anche i ripristini sono registrati e si possono annullare. Tutti gli utenti vedo
 
 - **Export Database (JSON):** scarica `mimic-backup-<data>.json` con 16 tabelle: strumenti, manutenzioni, stanze, progetti, certificazioni, unità e box, reagenti, prenotazioni, fiale, acquisti, registro attività, manuali (solo i dati, non i PDF), assenze, impostazioni, utenti.
 - **Restore Database (JSON):** controlla il file, mostra quante righe per tabella e quali tabelle verrebbero svuotate, e chiede conferma. Poi esegue tutto in **un'unica operazione**: o riesce per intero o non cambia nulla. Le righe del file vengono scritte; quelle non presenti nel file vengono tolte; **utenti e impostazioni non vengono mai cancellati**; l'account di chi ripristina non viene toccato. Alla fine ricaricare la pagina.
-- **Export PDFs (ZIP)** e **Restore PDFs**: tutti i PDF, in cartelle per categoria, con un file `manifest.json` che lega ogni PDF al suo manuale.
+- **Export PDFs (ZIP)** e **Restore PDFs**: tutti i PDF dei manuali presenti, in cartelle per categoria, con un file `manifest.json` che lega ogni PDF al suo manuale. La cartella `trash/` (PDF dei manuali cancellati) non entra nello ZIP. Se anche un solo PDF non si scarica, l'export si ferma con l'elenco dei file mancanti invece di produrre un backup incompleto.
 
 Buona abitudine: prima di un import massiccio o di uno script SQL, **Snapshot now** ed **Export Database**.
 
@@ -1540,7 +1558,7 @@ Più il ruolo di database `backup_reader` (sola lettura, per il backup settimana
 |---|---|---|
 | `trg_protect_lab_user_fields` | `lab_users` | Nessuno si cambia ruolo, flag, certificazioni fuori dalle regole |
 | `trg_lab_signup_guard` | `auth.users` | Registrazioni senza e-mail in anagrafica e codice |
-| `trg_lab_issue_signup_code`, `trg_link_lab_user_auth` | `lab_users` | Emissione del codice; collegamento all'account |
+| `trg_lab_issue_signup_code`, `trg_link_lab_user_auth` | `lab_users` | Codice di registrazione (esiste finché la persona è attiva e senza account); collegamento all'account |
 | `trg_lab_drop_auth_on_alumni`, `trg_lab_drop_auth_on_delete` | `lab_users` | Elimina l'account di chi viene archiviato o cancellato |
 | `bookings_enforce_policy` | `bookings` | Tutte le regole di prenotazione, posti, certificazione, stato "in attesa" |
 | `bookings_enforce_closures` | `bookings` | Giorni di chiusura |
@@ -1560,7 +1578,7 @@ Vincoli notevoli: una sola fiala per posizione (`cryo_vials_slot_box_excl`, `cry
 
 ## 26. Script SQL
 
-Tutta la struttura del database è descritta da 55 script in `scripts/`. Non c'è un sistema di migrazioni automatico: ogni script è stato **incollato ed eseguito a mano** nel SQL Editor di Supabase, nell'ordine in cui è stato scritto.
+Tutta la struttura del database è descritta da 56 script in `scripts/`. Non c'è un sistema di migrazioni automatico: ogni script è stato **incollato ed eseguito a mano** nel SQL Editor di Supabase, nell'ordine in cui è stato scritto.
 
 ### Regole
 
@@ -1568,7 +1586,7 @@ Tutta la struttura del database è descritta da 55 script in `scripts/`. Non c'�
 2. **`supabase-schema-reference.sql` non si esegue mai in produzione**: serve solo a ricostruire un progetto nuovo. **`supabase-rls-policies.sql` non si esegue mai, in nessun caso** (è superato e riaprirebbe le tabelle).
 3. **Uno script nuovo per ogni modifica**, con nome `supabase-AAAA-MM-argomento.sql`, e in testa: a cosa serve, dopo quale script va eseguito, se è rieseguibile. In fondo, una `SELECT` di controllo che mostri l'esito atteso.
 4. Scriverlo **rieseguibile** (`CREATE OR REPLACE`, `IF NOT EXISTS`, `DROP ... IF EXISTS`).
-5. **Provarlo prima** su un Postgres usa-e-getta in Docker. Immagine con le stesse estensioni di Supabase: `public.ecr.aws/supabase/postgres` (versione 17). I file di prova stanno fuori dal progetto e si cancellano alla fine.
+5. **Provarlo prima** su un Postgres usa-e-getta in Docker. Immagine con le stesse estensioni di Supabase: `public.ecr.aws/supabase/postgres` (versione 17). Se lo script tocca gli account, serve anche il contenitore `public.ecr.aws/supabase/gotrue` puntato su quel database: crea le tabelle e le funzioni vere dello schema `auth` (senza, manca per esempio `auth.jwt()`) e permette di provare una registrazione reale. I file di prova stanno fuori dal progetto e si cancellano alla fine, come i contenitori.
 6. Prima di eseguirlo in produzione: **Snapshot now** ed **Export Database** dall'Admin Panel.
 7. Dopo: aggiungere lo script all'elenco ordinato in testa a `supabase-schema-reference.sql`, **prima** della voce finale `supabase-2026-09-data-api-grants.sql`, e a questo manuale.
 8. Una **tabella nuova** richiede: Row Level Security attiva, regole di accesso, permessi espliciti (i progetti recenti non ne concedono in automatico), e, se deve entrare nei backup, l'aggiunta all'elenco in `lib/backup.ts` e alle funzioni `backup_export` e `restore_backup`.
@@ -1638,6 +1656,7 @@ Tutta la struttura del database è descritta da 55 script in `scripts/`. Non c'�
 | `…11-wishlist-motivation.sql`, `…11-wishlist-deferred.sql` | Progetto, motivazione, "Ask for more info" |
 | `…11-diagnose-account-links.sql` | Diagnostica di sola lettura dei collegamenti account–anagrafica |
 | `…12-gcal-absences.sql` | Assenze su Google Calendar |
+| `…12-signup-code-on-reactivation.sql` | Codice di registrazione per ogni membro attivo senza account (anche chi rientra da alumni) |
 
 **Strumenti**
 
@@ -1654,11 +1673,16 @@ L'ordine esatto, con le dipendenze, è nell'intestazione di `scripts/supabase-sc
 Procedura per ricostruire tutto su un progetto Supabase nuovo, se quello attuale è perso. Tempo stimato: mezza giornata. Servono: questo repository, l'ultimo backup (dal repository `mimic-backups`, con la chiave `age`, o un export manuale recente), l'ultimo ZIP dei PDF.
 
 1. **Nuovo progetto** Supabase (regione europea). Attivare le estensioni `pg_cron` e `pg_net`.
-2. **Eseguire gli script** nel SQL Editor, uno alla volta, nell'ordine dell'intestazione di `scripts/supabase-schema-reference.sql` (è lo stesso della [sezione 26](#26-script-sql)). Non eseguire `supabase-rls-policies.sql`, `…10-log-instrument-names.sql` e `…11-diagnose-account-links.sql`. Gli script di soli dati sono innocui su un database vuoto. `supabase-2026-09-data-api-grants.sql` per ultimo.
+2. **Eseguire gli script** nel SQL Editor, uno alla volta, nell'ordine dell'intestazione di `scripts/supabase-schema-reference.sql` (è lo stesso della [sezione 26](#26-script-sql)). Non eseguire `supabase-rls-policies.sql`, `…10-log-instrument-names.sql` e `…11-diagnose-account-links.sql`. Gli script di soli dati sono innocui su un database vuoto. `supabase-2026-09-data-api-grants.sql` per ultimo. L'intera sequenza, compreso lo script di dicembre, è stata eseguita in quest'ordine il 12/12/2026 su un database di prova (immagini Docker di Supabase: Postgres e GoTrue) senza errori; lì non c'era lo storage, quindi le regole del bucket non sono state provate.
 3. **Bucket:** Storage → New bucket → `manuals`, con "Public bucket" spento, senza modelli di regole. Controllare con `supabase-inspect.sql` che ci siano solo le quattro regole `manuals_bucket_*`.
 4. **Authentication:** iscrizioni accese, conferma e-mail spenta, password minima 8, TOTP attivo, URL di ritorno ([sezione 17](#17-accesso-e-account)).
-5. **Primo amministratore:** creare a mano il proprio account (Authentication → Add user), poi inserire la propria riga in `lab_users` con il modello che sta in fondo a `supabase-schema-reference.sql`, usando lo stesso `id` che si ha nel backup. Entrare nel Lab Manager e attivare la 2FA.
-6. **Collegare il sito al progetto nuovo:** aggiornare indirizzo e chiave pubblica in `lib/supabase.ts` e `components/SiteAnalytics.tsx` e nei secret di GitHub; build e deploy.
+5. **Collegare il sito al progetto nuovo:** aggiornare indirizzo e chiave pubblica in `lib/supabase.ts` e `components/SiteAnalytics.tsx` e nei secret di GitHub; build e deploy. Per una prima prova senza pubblicare: gli stessi due valori in `.env.local` e `npm run dev`.
+6. **Primo amministratore:** dal SQL Editor inserire la propria riga in `lab_users` con il modello che sta in fondo a `supabase-schema-reference.sql`, usando lo stesso `id` che si ha nel backup. La riga riceve un codice di registrazione; leggerlo con
+   ```sql
+   SELECT c.code FROM lab_signup_codes c JOIN lab_users u ON u.id = c.user_id
+   WHERE  lower(u.email) = lower('nome.cognome@polimi.it');
+   ```
+   poi aprire `/lab`, **Create account** con quella e-mail e quel codice, entrare e attivare la 2FA. Non creare l'account dalla dashboard (Authentication → Add user): il database rifiuta ogni account nuovo che non presenti il codice di registrazione, e la dashboard non lo presenta (dedotto dal trigger `trg_lab_signup_guard`; non provato).
 7. **Ripristinare i dati:** Admin Panel → Backup → Restore Database (JSON), poi Restore PDFs (ZIP).
 8. **Controllo delle regole:** rieseguire il blocco di verifica in fondo a `supabase-schema-reference.sql`: deve stampare "RLS enabled on every table in public."
 9. **Account delle persone:** ognuno rifà "Create account" con il proprio codice di registrazione, che gli amministratori leggono nelle schede di Users. Chi amministra riattiva la 2FA.
@@ -1667,7 +1691,7 @@ Procedura per ricostruire tutto su un progetto Supabase nuovo, se quello attuale
 12. **Backup settimanale:** lo script `backup-reader` stampa una password nuova: aggiornare il secret `SUPABASE_DB_URL` nel repository dei backup.
 13. **Verifiche finali:** i cinque lavori `pg_cron` attivi; una prenotazione di prova; un prelievo di prova; `gcal_sync_status()`; un recap di prova dal menu; il keep-alive verde su GitHub.
 
-L'intestazione di `supabase-schema-reference.sql` chiude dicendo di spegnere le iscrizioni e accendere la conferma e-mail: quell'indicazione è **precedente** alla creazione autonoma degli account (ottobre 2026) e non va seguita; vale il punto 4 qui sopra.
+L'intestazione di `supabase-schema-reference.sql` elenca gli stessi passi dal punto di vista del database, ed è stata riallineata a questa procedura il 12/12/2026 (fino ad allora chiudeva dicendo di spegnere le iscrizioni e accendere la conferma e-mail: il contrario di ciò che serve).
 
 Se a essere perso è **il sito pubblico** (server Polimi): basta un nuovo deploy. Se è perso **il computer di chi pubblica**: [sezione 3](#3-preparare-un-computer-da-zero) più i file di credenziali. Se è perso **GitHub**: il sorgente è anche su GitLab e sul computer di chi pubblica.
 
@@ -1847,7 +1871,7 @@ Stato al 12/12/2026. Non sono urgenze: sono le cose che chi gestisce il sito dev
 1. **Immagini mancanti nei topic di ricerca.** In `research.json` tredici sezioni indicano un file che non esiste in `public/images/research/`: `cardiac-genetic.jpg`, `joints-shear.jpg`, `brain-3d.jpg`, `brain-circuits.jpg`, `lung-copd.jpg`, `liver-dili.jpg`, `vasculature-myocardium.jpg`, `vasculature-bbb.jpg`, `tumour-gbm.jpg`, `tumour-melanoma.jpg`, `multi-liver-heart.jpg`, `multi-liver-tumour.jpg`, `tech-sensors.jpg`. Due hanno un video al loro posto; le altre undici sezioni escono senza figura.
 2. **Pubblicazioni correlate imprecise.** Il confronto è per pezzi di parola: "liver" trova anche "delivery" (quattro articoli nel topic Liver). Il topic Respiratory non ne trova nessuna.
 3. **Didascalia delle gallerie con una sola foto:** non viene mostrata.
-4. **Dominio senza `www` e intestazioni di sicurezza:** dipendono da ICT, perché `.htaccess` è ignorato.
+4. **Pagina 404 e intestazione `Permissions-Policy`:** `.htaccess` è ignorato, quindi un indirizzo inesistente mostra la pagina 404 standard di Apache, non quella del sito. Si può chiedere a ICT. Il reindirizzamento verso `www` e le altre intestazioni di sicurezza sono invece già attivi sul server ([sezione 14](#14-i-tre-canali-di-pubblicazione)).
 5. **Testo della Cookie Policy:** rimanda a un link "Cookie settings" nel footer, che in realtà si chiama "Privacy Settings".
 6. **Due link nella pagina Network** (verso Grants e Contact) non funzionano sul mirror GitHub. In produzione sì.
 7. **Grant passati:** se si aggiunge un abstract a un progetto passato con lo stesso `id` di uno corrente, i due riquadri si aprono insieme. Gli importi non sono mostrati.
@@ -1858,27 +1882,31 @@ Stato al 12/12/2026. Non sono urgenze: sono le cose che chi gestisce il sito dev
 12. **Mirror GitLab** aggiornato solo quando il Mac con il runner è acceso.
 
 ### Lab Manager
-1. **Home → Documents Available:** i link ai PDF con ogni probabilità non si aprono. Usare la pagina Manuals.
-2. **Export PDFs (ZIP):** da verificare che funzioni dopo la prima cancellazione di un manuale (quando nel contenitore compare la cartella `trash/`). Se l'export si interrompe, svuotare `trash/` dallo Storage di Supabase e riprovare.
-3. **I PDF non sono in nessun backup automatico.**
-4. **Nessun aggiornamento in tempo reale** tra utenti.
-5. **Le fiale non si spostano né si modificano.**
-6. **Activity Log:** mancano i filtri per manuali e assenze; l'export contiene solo le 500 righe caricate.
-7. **Import CSV** solo con virgole, senza controllo dei doppioni per i reagenti, non annullabile in blocco.
-8. **Assenze:** le festività non sono considerate nel conteggio dei giorni; alcuni testi citano "2 giorni" anche se la soglia viene cambiata; chi approva non ha un pulsante per cancellare l'assenza di un altro.
-9. **Strumenti:** non esiste uno stato "fuori servizio".
-10. **Wishlist → Stock to Inventory:** scadenza e soglia provvisorie da correggere a mano.
-11. **Testi rimasti indietro:** i messaggi di archiviazione e cancellazione invitano ancora a disattivare l'account in Supabase; due suggerimenti sui training nel modulo utente descrivono regole precedenti.
-12. **Rientro di un alumno:** il codice di registrazione va con ogni probabilità generato a mano ([sezione 21](#21-compiti-ricorrenti-dellamministratore)).
-13. **E-mail di recupero password:** dipende dal servizio di posta di Supabase, non verificato di recente.
-14. **Nessun avviso automatico** se si fermano la sincronizzazione del calendario, i recap o gli snapshot: si scopre solo controllando ([sezione 29](#29-calendario-delle-manutenzioni)).
-15. **Piano Free di Supabase:** pausa per inattività, nessun backup del fornitore, limiti di spazio.
-16. **`docs/policy-assenze.html`** è una bozza di luglio 2026, in parte superata.
-17. **La CLI `supabase`** non funziona sul Mac usato finora: la Edge Function si pubblica dalla dashboard.
+1. **I PDF non sono in nessun backup automatico.** L'export manuale (Export PDFs) non comprende la cartella `trash/` dei PDF cancellati.
+2. **Nessun aggiornamento in tempo reale** tra utenti.
+3. **Le fiale non si spostano né si modificano.**
+4. **Activity Log:** mancano i filtri per manuali e assenze; l'export contiene solo le 500 righe caricate.
+5. **Import CSV** solo con virgole, senza controllo dei doppioni per i reagenti, non annullabile in blocco.
+6. **Assenze:** le festività non sono considerate nel conteggio dei giorni; alcuni testi citano "2 giorni" anche se la soglia viene cambiata; chi approva non ha un pulsante per cancellare l'assenza di un altro.
+7. **Strumenti:** non esiste uno stato "fuori servizio".
+8. **Wishlist → Stock to Inventory:** scadenza e soglia provvisorie da correggere a mano.
+9. **Testi rimasti indietro:** i messaggi di archiviazione e cancellazione invitano ancora a disattivare l'account in Supabase; due suggerimenti sui training nel modulo utente descrivono regole precedenti.
+10. **`lab_users` non si modifica dal SQL Editor** senza mettere in pausa un trigger ([sezione 21](#21-compiti-ricorrenti-dellamministratore), "Cambio di e-mail").
+11. **E-mail di recupero password:** dipende dal servizio di posta di Supabase, non verificato di recente.
+12. **Nessun avviso automatico** se si fermano la sincronizzazione del calendario, i recap o gli snapshot: si scopre solo controllando ([sezione 29](#29-calendario-delle-manutenzioni)).
+13. **Piano Free di Supabase:** pausa per inattività, nessun backup del fornitore, limiti di spazio.
+14. **`docs/policy-assenze.html`** è una bozza di luglio 2026, in parte superata.
+15. **La CLI `supabase`** non funziona sul Mac usato finora: la Edge Function si pubblica dalla dashboard.
+
+Corretti il 12/12/2026, da provare una volta sul sito vero perché le prove sono state fatte su copie locali:
+- **Home → Documents Available:** i PDF ora si aprono come dalla pagina Manuals (prima il link non portava a nulla).
+- **Export PDFs (ZIP):** non si interrompe più quando nel contenitore c'è la cartella `trash/` (cioè dopo la prima cancellazione di un manuale).
+- **Rientro di un alumno:** riceve un codice di registrazione nuovo, **dopo** che lo script `supabase-2026-12-signup-code-on-reactivation.sql` è stato eseguito in produzione.
 
 I punti aperti che riguardano la sicurezza non sono elencati qui: sono nei file `ASSESSMENT_*.md`, che restano in locale.
 
 ### In sospeso al 12/12/2026
+- Eseguire in produzione `scripts/supabase-2026-12-signup-code-on-reactivation.sql` (prima: Snapshot now ed Export Database). Controllo che sia stato fatto: `SELECT tgattr::text = '' FROM pg_trigger WHERE tgname = 'trg_lab_issue_signup_code';` deve restituire `true`.
 - Pubblicazione 108 (Advanced Biology): confermare come scrivere il quarto autore. Sul sito è "Torres Garcia, R."; l'editore lo indicizza come "Garcia, R.T.".
 - Confermare che `scripts/supabase-2026-11-closure-days.sql` sia stato eseguito. Controllo: `SELECT tgname FROM pg_trigger WHERE tgname = 'bookings_enforce_closures';` deve restituire una riga.
 - Condividere il calendario Google delle assenze con i membri, in sola lettura.
@@ -1899,7 +1927,7 @@ I punti aperti che riguardano la sicurezza non sono elencati qui: sono nei file 
 - Monitoraggio esterno di `www.mimic.polimi.it` con avviso via e-mail.
 
 **Pubblicazione**
-- Chiedere a ICT il reindirizzamento verso `www`, le intestazioni di sicurezza e, se possibile, un deploy che non richieda la VPN.
+- Chiedere a ICT la pagina 404 del sito (`ErrorDocument 404 /404.html`), l'intestazione `Permissions-Policy` e, se possibile, un deploy che non richieda la VPN.
 - Un runner GitLab che non dipenda da un computer personale, oppure rinunciare al mirror GitLab Pages.
 
 **Lab Manager**
@@ -1920,11 +1948,11 @@ I punti aperti che riguardano la sicurezza non sono elencati qui: sono nei file 
 | Documento | Cos'è | Quanto fidarsi |
 |---|---|---|
 | `README.md` | Presentazione breve del progetto e rimandi | Aggiornato nelle linee generali |
-| `SITE_UPDATE_GUIDE.md` | Guida rapida in inglese ai contenuti (settembre 2026) | Utile per gli esempi campo per campo. Superati: conteggi, tabella dei tag, descrizione del deploy, 2FA "facoltativa", elenco dei file |
-| `DEPLOY_FTPS.md` | Storia della messa a punto del deploy FTPS | Utile per capire il perché delle impostazioni. Superati: lo "stato attuale" con il reindirizzamento verso GitLab, lo script `deploy.sh` (non esiste), i numeri |
+| `SITE_UPDATE_GUIDE.md` | Guida rapida in inglese a contenuti e pubblicazione | Riallineata al codice il 12/12/2026. Utile per gli esempi campo per campo. Non copre l'amministrazione del Lab Manager |
+| `DEPLOY_FTPS.md` | Scheda tecnica del deploy FTPS: parametri del server, perché delle impostazioni | Riallineata al codice il 12/12/2026 |
 | `PROJECT_SUMMARY.md`, `SETUP_INSTRUCTIONS.md` | Fotografia del progetto a gennaio 2026 | **Storici.** Non seguirli (parlano di Vercel, Netlify, pagine che non esistono più) |
-| `.cursor/rules/site-operations.mdc` | Regole sintetiche per l'assistente AI dell'editor | Corrette nella sostanza; qualche numero superato |
-| Intestazioni degli script in `scripts/` | Il perché e il come di ogni modifica al database | Affidabili per il singolo script. In `supabase-schema-reference.sql` l'ordine è giusto; sono superati l'ultimo passo sulle iscrizioni e il conteggio delle tabelle. In `supabase-2026-09-tighten.sql` la frase "Run LAST" valeva alla data dello script |
+| `.cursor/rules/site-operations.mdc` | Regole sintetiche per l'assistente AI dell'editor | Riallineate il 12/12/2026. Vanno aggiornate quando cambia la procedura di pubblicazione, altrimenti l'assistente lavora con regole vecchie |
+| Intestazioni degli script in `scripts/` | Il perché e il come di ogni modifica al database | Affidabili per il singolo script, alla data in cui è stato scritto. L'intestazione di `supabase-schema-reference.sql` (ordine di ricostruzione) è stata riallineata il 12/12/2026 |
 | `docs/policy-assenze.html` | Policy assenze stampabile | Bozza di luglio 2026 |
 | `updates/`, `old-grants.csv` | Materiale della prima impostazione del sito | Storico |
 | `assets-originals/import-2026-09/README.md` (solo in locale) | Diario di lavoro da settembre 2026 | La fonte più dettagliata sul perché delle scelte del Lab Manager |

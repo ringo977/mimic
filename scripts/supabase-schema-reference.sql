@@ -146,6 +146,7 @@
 --        set_my_digest_opt_out / digest_preview_me / digest_send_me RPCs.
 --        Needs pg_cron + pg_net enabled and the Brevo key in Vault as
 --        'brevo_api_key': SELECT vault.create_secret('xkeysib-…', 'brevo_api_key');
+--        sender mimiclab.polimi@gmail.com verified on Brevo — no DNS needed)
 --      then supabase-2026-11-secondary-antibodies.sql (reagents.antibody jsonb
 --        {host,target,isotype,fluorophore}; backfill from the "[Host · Ig · AF-xxx]"
 --        name suffix — only on an existing inventory, harmless on a fresh one),
@@ -155,7 +156,6 @@
 --        motivation / discussed_with_pi; digest_build shows them).
 --      then supabase-2026-11-wishlist-deferred.sql (status 'deferred' + pi_comment;
 --        protect_wishlist_status v3: requester may resubmit deferred → pending).
---        sender mimiclab.polimi@gmail.com verified on Brevo — no DNS needed)
 --      then supabase-2026-12-gcal-absences.sql (approved absences / smart working
 --        on a Google calendar, one way: gcal_sync_state, gcal_desired_events,
 --        gcal_sync_begin / gcal_sync_finish (service role), gcal_sync_tick on
@@ -164,6 +164,10 @@
 --        Needs the Edge Function secrets GOOGLE_SERVICE_ACCOUNT_JSON and
 --        GCAL_CALENDAR_ID, and the new project's URL in gcal_sync_state.function_url.
 --        Check: SELECT * FROM gcal_sync_status();)
+--      then supabase-2026-12-signup-code-on-reactivation.sql (lab_issue_signup_code
+--        v2 + trg_lab_issue_signup_code on every insert / update of lab_users:
+--        an active member without a login account always has a registration
+--        code, anybody else has none — so a reactivated alumnus gets a new one)
 --      then supabase-2026-09-data-api-grants.sql (LAST. A project created after
 --        30 May 2026 grants nothing on new public tables, so the Data API
 --        answers "permission denied" despite correct RLS. Restores the old
@@ -172,6 +176,11 @@
 --      Running 11 after any of these would silently restore the older
 --      enforce_booking_policy (no capacity check, while the EXCLUDE
 --      constraint is already gone), lab_can v1 and stock RPC v3.
+--      NOT part of the procedure: supabase-rls-policies.sql (superseded),
+--      supabase-2026-10-log-instrument-names.sql (one-off data fix),
+--      supabase-2026-11-diagnose-account-links.sql and supabase-inspect.sql
+--      (read-only diagnostics), supabase-2026-09-storage-cleanup.sql (only in
+--      the case described in step 13).
 --  13. Create the 'manuals' storage bucket (Storage → New bucket),
 --      leaving "Public bucket" OFF (files are served via signed URLs).
 --      Do NOT apply any dashboard policy template to it: the bucket
@@ -179,15 +188,42 @@
 --      policy appears, run supabase-2026-09-storage-cleanup.sql. Then
 --      confirm with supabase-inspect.sql (storage policies block) that only
 --      the four manuals_bucket_* policies exist.
---  14. Recreate auth users (Authentication → Add user) and update
---      NEXT_PUBLIC_SUPABASE_URL / _ANON_KEY in the deploy environments
+--  14. Dashboard → Authentication, BEFORE anybody registers:
+--      "Allow new users to sign up" ON, "Confirm email" OFF (the built-in
+--      mailer only reaches project team members; the gate is the
+--      registration code checked by trg_lab_signup_guard, not the e-mail),
+--      secure email change ON, min password length 8 + requirements, TOTP
+--      enabled, redirect URLs for /lab/reset-password.
+--      Point the site at the new project: URL and anon key in
+--      lib/supabase.ts and components/SiteAnalytics.tsx (or the
+--      NEXT_PUBLIC_SUPABASE_URL / _ANON_KEY variables — in .env.local with
+--      `npm run dev` for a first try), then build + deploy.
+--      Nobody's auth account is created from the dashboard any more:
+--      trg_lab_signup_guard refuses every new auth.users row that does not
+--      quote the registration code of an active lab_users row, and
+--      "Authentication → Add user" quotes none (this last point follows from
+--      the trigger and from how create-lab-accounts.mjs has to work; it has
+--      not been tried). Everybody — the restorer first, step 14b — uses
+--      "Create account" on the login page.
 --  14b. Bootstrap the first admin row in lab_users (SQL template at the end
---      of this file), log in, enrol TOTP — without it Restore is refused
+--      of this file); read its registration code:
+--        SELECT c.code FROM lab_signup_codes c JOIN lab_users u ON u.id = c.user_id
+--        WHERE  lower(u.email) = lower('nome.cognome@polimi.it');
+--      then /lab → "Create account" with that e-mail and code, log in, enrol
+--      TOTP — without it Restore is refused. (Sign-up with the code, the link
+--      at first login and is_lab_admin() under aal2 were tried on 12/12/2026
+--      on a throwaway Supabase Postgres + GoTrue with every script loaded.)
 --  14c. Re-run the RLS check block at the end of this file: it must print
 --      "RLS enabled on every table in public."
 --  15. Lab app → Admin → Backup → Restore Database (JSON) + Restore PDFs
---  16. Dashboard → Authentication: sign-ups OFF, confirm email ON,
---      secure email change ON, min password length 8 + requirements
+--  16. Re-check Dashboard → Authentication (step 14): sign-ups ON, confirm
+--      e-mail OFF. Until October 2026 this step said the opposite (sign-ups
+--      OFF, confirm e-mail ON): that predates supabase-2026-10-self-signup.sql
+--      and would make "Create account" impossible for everybody.
+--  17. Outside the database: Brevo key in Vault (digest), Edge Function
+--      gcal-sync + its two secrets + gcal_sync_state.function_url, the new
+--      backup_reader password in the secret SUPABASE_DB_URL of
+--      ringo977/mimic-backups. Step by step in MANUALE_SITO.md, section 27.
 -- ============================================================
 
 -- ============================================================
@@ -454,7 +490,11 @@ CREATE INDEX IF NOT EXISTS storage_boxes_unit_idx ON public.storage_boxes USING 
 --   absences     → supabase-absences.sql (step 6)
 --   page_views   → supabase-site-analytics.sql (step 7)
 --   digest_log   → supabase-2026-11-email-digest.sql (one row per recipient per recap; admins read)
--- No other table exists in the live public schema (18 in total).
+--   row_history, db_snapshots, history_meta → supabase-2026-09-history.sql
+--   lab_signup_codes → supabase-2026-10-self-signup.sql
+--   gcal_sync_state  → supabase-2026-12-gcal-absences.sql (single row)
+-- No other table exists in the live public schema (23 in total: the 14
+-- defined here + these 9).
 
 -- ============================================================
 -- Helper bootstrap — minimal versions of the RLS helper functions,
@@ -521,10 +561,11 @@ END $$;
 -- ============================================================
 -- On a fresh project lab_users is empty, so is_lab_admin() is false for
 -- everybody and the app's Restore (which runs under RLS) is refused. Before
--- step 15 insert the row of the person doing the restore — with the SAME
--- email as their auth account (step 14). The trg_link_lab_user_auth
--- trigger links it at first login; the app then demands TOTP enrolment
--- (is_lab_admin requires MFA), after which the JSON restore works.
+-- step 15 insert the row of the person doing the restore, read its
+-- registration code and create the login with "Create account" on the login
+-- page, same e-mail (step 14b). The row links itself at first login; the app
+-- then demands TOTP enrolment (is_lab_admin requires MFA), after which the
+-- JSON restore works.
 --
 -- Use your REAL lab_users id, copied from the backup JSON ("lab_users" →
 -- your row → "id"): the restore never touches the caller's own row (it is

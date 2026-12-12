@@ -7,7 +7,9 @@ alwaysApply: true
 
 ## Project overview
 
-Next.js 14 static site (`output: 'export'`). All public content lives in `data/*.json`. See `SITE_UPDATE_GUIDE.md` for full reference.
+Next.js 14 static site (`output: 'export'`). All public content lives in `data/*.json`. The complete manual is `MANUALE_SITO.md` (Italian, authoritative: site, deploy, Lab Manager, database, backups, credentials); `SITE_UPDATE_GUIDE.md` is the quick reference in English for content and deploy.
+
+The GitHub repository is **public**: never commit secrets, `ASSESSMENT_*.md`, or anything from `assets-originals/`.
 
 ## Data files
 
@@ -23,7 +25,7 @@ Next.js 14 static site (`output: 'export'`). All public content lives in `data/*
 ## Adding content — rules
 
 - **Publications:** add at the BEGINNING of the array (newest first). Author format: `"Surname, Initials."`. Use next available integer `id`.
-- **News:** add at the BEGINNING. Date format: `"YYYY-MM-DD"`. Tags: `News`, `Publication`, `Award`, `Conference`, `Event`, `Outreach` (use `Publication` for papers coming out; `News` for press/media coverage). Gallery + captions arrays must match in length. Tag colours live in `components/NewsCard.tsx`, the filter list in `app/news/page.tsx`.
+- **News:** add at the BEGINNING. Date format: `"YYYY-MM-DD"`. Tags: `News`, `Publication`, `Award`, `Conference`, `Event`, `Outreach` (use `Publication` for papers coming out; `News` for press/media coverage). Gallery + captions arrays must match in length. Tag colours live in `components/NewsCard.tsx`, the filter list in `app/news/NewsPageClient.tsx`.
 - **Team:** place in order of seniority. Photo: 800x800px, `public/images/team/firstname-lastname.jpg`.
 - Always validate JSON after editing: `node -e "JSON.parse(require('fs').readFileSync('data/FILE.json','utf8')); console.log('OK')"`
 
@@ -32,48 +34,55 @@ Next.js 14 static site (`output: 'export'`). All public content lives in `data/*
 - Team photos: ~800x800px, <200KB
 - News images: ~1200px wide, <300KB
 - Optimize with: `sips -Z 1200 public/images/news/photo.jpg`
-- **CRITICAL:** total `out/` build must be <100 MB (GitLab Pages limit). Currently ~46 MB. Never commit multi-MB uncompressed photos.
+- **CRITICAL:** total `out/` build must be <100 MB (GitLab Pages limit). Currently ~40 MB (305 files). Never commit multi-MB uncompressed photos.
 
 ## Deploy workflow (3 channels)
 
-**Polimi FTPS is the PRIMARY production channel** → `mimic.polimi.it`. See [DEPLOY_FTPS.md](../../DEPLOY_FTPS.md) for full details.
+**Polimi FTPS is the PRIMARY production channel** → `www.mimic.polimi.it` (canonical host; `mimic.polimi.it` redirects to it). See [DEPLOY_FTPS.md](../../DEPLOY_FTPS.md) for full details.
 
 After editing data files:
 
 ```bash
-# 1. Commit + push to GitHub (source backup)
+# 1. Commit + push to GitHub (source backup; GitHub Pages rebuilds by itself)
 git add data/FILE.json public/images/...
 git commit -m "Description"
 git push origin main
 
-# 2. Sync to GitLab (mirror + Pages backup)
+# 2. Sync to GitLab (mirror + Pages backup) — sends the LAST COMMIT only, so commit first
 bash scripts/sync-gitlab.sh "Description"
 
-# 3. Deploy to mimic.polimi.it via FTPS — REQUIRES Polimi network or GlobalProtect VPN
+# 3. Deploy to www.mimic.polimi.it via FTPS — REQUIRES Polimi network or GlobalProtect VPN
 npm run deploy:polimi
+
+# 4. Check (the script does not): expect 200 three times
+for p in / /news/ /lab/; do curl -s -o /dev/null -w "%{http_code}  $p\n" "https://www.mimic.polimi.it$p"; done
 ```
+
+Changes to documentation or SQL scripts only: steps 1 and 2, no FTPS deploy.
 
 ### Channel details
 
-- **Polimi FTPS (PRIMARY):** `mimic.polimi.it`. Server `131.175.186.58:2121`, user `mimic`, dir `htdocs-SSL/`. Script wipes the remote dir then uploads `out/` from scratch (~1-3 min). Credentials in `deploy.polimi.env` (quote `FTP_PASS='...'` if it has special chars).
-- **GitLab (mirror):** monorepo at `gitlab.polimi.it/DEIB/mimic`. Website lives in `mimic-website/` subfolder. Do NOT `git push` directly — always use `scripts/sync-gitlab.sh`. CI builds with empty basePath and deploys to GitLab Pages at `mimic-XXXXXX.pages.gitlab.polimi.it`. Custom domains disabled on Polimi instance. Credentials in `deploy.gitlab.env`.
-- **GitHub (backup):** remote `origin`, branch `main`. Pages at `/mimic` basePath — secondary.
+- **Polimi FTPS (PRIMARY):** `www.mimic.polimi.it`. Server `131.175.186.58:2121`, user `mimic`, dir `htdocs-SSL/`. The script first tries upload + swap, which always fails on this server (parent folder not writable: the "Swap deploy failed" warning is normal), then falls back to wiping the remote dir and uploading `out/` from scratch (~1-3 min). `SKIP_BUILD=1 npm run sync:polimi` uploads an existing `out/` built with `npm run build:polimi`. Credentials in `deploy.polimi.env` (quote `FTP_PASS='...'` if it has special chars).
+- **GitLab (mirror):** monorepo at `gitlab.polimi.it/DEIB/mimic`. Website lives in `mimic-website/` subfolder. Do NOT `git push` directly — always use `scripts/sync-gitlab.sh`. CI (source: `scripts/gitlab-ci.root.yml`) builds with empty basePath and deploys to GitLab Pages at `mimic-XXXXXX.pages.gitlab.polimi.it`; the only runner is on Marco's Mac, so pipelines run only while it is on. Custom domains disabled on Polimi instance. Credentials in `deploy.gitlab.env`.
+- **GitHub (backup):** remote `origin`, branch `main`, public repo. Pages at `/mimic` basePath — secondary, rebuilt by `.github/workflows/deploy-github-pages.yml` on every push (not for pushes touching only `scripts/`, `updates/`, `.md`, `.rtf`).
 
 ### FTPS critical settings (already in script, do NOT change)
 
 - `set ftp:ssl-protect-data false` → data channel in clear (login still encrypted). Without this, transfers stall at 60-300 B/s.
-- `set ssl:verify-certificate false` → server self-signed cert.
+- Certificate: the server's is self-signed. The script verifies it against `deploy.polimi.cert.pem` (gitignored) when that file exists; only if it is missing does it fall back to `set ssl:verify-certificate false`, with a warning.
 - `set ftp:passive-mode true` → server requires passive.
 - Approach: WIPE + RELOAD (do NOT use incremental mirror — gets stuck on non-empty remote).
 
 ## basePath
 
-Polimi FTPS (production, `mimic.polimi.it`) and GitLab Pages use empty basePath. GitHub Pages uses `/mimic`. Controlled by `BASE_PATH` env var in `next.config.js`. Components use `siteBasePath` from `lib/site-base-path.ts`.
+Polimi FTPS (production, `www.mimic.polimi.it`) and GitLab Pages use empty basePath. GitHub Pages uses `/mimic`. Controlled by `BASE_PATH` env var in `next.config.js`. Components use `siteBasePath` from `lib/site-base-path.ts`.
 
 ## Lab app (`/lab`)
 
-Internal lab management tool using Supabase. Completely separate from public content. Do not modify unless specifically asked. Config via `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+Internal lab management tool using Supabase. Completely separate from public content. Do not modify unless specifically asked. The project URL and public anon key are fallbacks in `lib/supabase.ts`; `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` override them.
+
+Database changes go through a new `scripts/supabase-YYYY-MM-topic.sql` (re-runnable, tested on a throwaway Postgres first, with a check `SELECT` at the end), which the administrator pastes into the Supabase SQL Editor. Never re-run an old script on the live database, never run `supabase-schema-reference.sql` there, and add every new script to the ordered list in that file's header and to `MANUALE_SITO.md` §26.
 
 ## Files excluded from git/deploy
 
-Original hi-res photos and internal documents live in `assets-originals/` (project root), which is in `.gitignore` and excluded in `scripts/sync-gitlab.sh`. NEVER put them in `public/`: everything in `public/` is copied into `out/` and uploaded to the production server, even if gitignored.
+Original hi-res photos and internal documents live in `assets-originals/` (project root), which is in `.gitignore` — and therefore never reaches GitLab either, because `scripts/sync-gitlab.sh` exports only committed files. NEVER put them in `public/`: everything in `public/` is copied into `out/` and uploaded to the production server, even if gitignored.

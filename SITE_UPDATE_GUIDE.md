@@ -1,7 +1,12 @@
 # MiMic Lab Website — Operations Guide
 
-> Complete reference for updating content, deploying, and maintaining the site.
-> Last updated: September 2026
+> Quick reference (English) for updating content and deploying the site.
+> Last aligned with the code: 12 December 2026.
+>
+> The complete, authoritative manual is [`MANUALE_SITO.md`](MANUALE_SITO.md)
+> (Italian): Lab Manager administration, database, automations, backups,
+> disaster recovery and credentials are covered only there. If the two
+> documents disagree, the manual wins.
 
 ---
 
@@ -58,15 +63,16 @@ mimic/
 │   ├── join/page.tsx
 │   ├── privacy/page.tsx
 │   ├── cookie-policy/page.tsx
+│   ├── news/NewsPageClient.tsx   # News list + tag filter (page.tsx only wraps it)
 │   └── lab/                      # Lab Manager app
 │       ├── page.tsx
 │       ├── layout.tsx
 │       └── reset-password/page.tsx
 │
 ├── data/                         # ALL SITE CONTENT (JSON + TS)
-│   ├── team.json                 # 2 PIs + 20 members
-│   ├── publications.json         # ~105 publications
-│   ├── news.json                 # ~29 news items
+│   ├── team.json                 # 2 PIs + 24 members
+│   ├── publications.json         # 107 publications
+│   ├── news.json                 # 39 news items
 │   ├── grants.json               # 5 current + 21 past grants
 │   ├── network.json              # Projects, societies, spinoff, collaborators
 │   ├── research.json             # 12 research topics + 20 keywords
@@ -91,7 +97,10 @@ mimic/
 │   ├── supabase-data.ts          # Lab data CRUD
 │   ├── supabase-storage.ts       # File upload/download
 │   ├── lab-auth.ts               # Auth helpers
-│   └── backup.ts                 # Database backup/restore
+│   ├── backup.ts                 # Database backup/restore
+│   ├── history.ts                # Row history / recovery (Admin → Backup)
+│   ├── site-contacts.ts          # Site URL and contact constants
+│   └── antibodies.ts, csv.ts, lab-deeplink.ts, reagent-consumption.ts
 │
 ├── public/images/                # Static assets
 │   ├── team/                     # Team photos (~800x800)
@@ -104,7 +113,14 @@ mimic/
 │
 ├── scripts/
 │   ├── sync-gitlab.sh            # Sync to GitLab monorepo
-│   └── deploy-polimi-ftp.sh      # FTP deploy to Polimi server
+│   ├── deploy-polimi-ftp.sh      # FTPS deploy to the Polimi server
+│   ├── gitlab-ci.root.yml        # Source of the GitLab monorepo's .gitlab-ci.yml
+│   ├── create-lab-accounts.mjs   # Bulk creation of Lab Manager accounts
+│   ├── ci-db-backup.sh           # Used by the weekly backup (repo mimic-backups)
+│   └── supabase-*.sql            # Database scripts (see MANUALE_SITO.md §26)
+│
+├── supabase/functions/gcal-sync/ # Edge Function: absences → Google Calendar
+├── .github/workflows/            # GitHub Pages deploy + Supabase keep-alive
 │
 ├── next.config.js                # Static export + basePath logic
 ├── tailwind.config.ts            # PoliMi colors + fonts
@@ -138,9 +154,9 @@ Pages import JSON files from `data/` directly. The site is fully static (no serv
 
 | File | Root key | Entries | Key fields |
 |------|----------|---------|------------|
-| `team.json` | `pis`, `members`, `alumni` | 2 + 20 + 0 | `name`, `role`, `email`, `bio`, `image`, `scopusId`, `orcid` |
-| `publications.json` | `publications` | ~105 | `id`, `authors[]`, `title`, `journal`, `year`, `doi`, `type` |
-| `news.json` | `news` | ~29 | `id`, `date`, `title`, `excerpt`, `tag`, `image`, `gallery[]`, `captions[]` |
+| `team.json` | `pis`, `members`, `alumni` | 2 + 24 + 0 | `name`, `role`, `email`, `bio`, `image`, `scopusId`, `orcid` |
+| `publications.json` | `publications` | 107 (highest id 108) | `id`, `authors[]`, `title`, `journal`, `year`, `doi`, `type` |
+| `news.json` | `news` | 39 (highest id 40) | `id`, `date`, `title`, `excerpt`, `tag`, `image`, `gallery[]`, `captions[]` |
 | `grants.json` | `current`, `past` | 5 + 21 | `id`, `acronym`, `title`, `program`, `role`, `period`, `abstract` |
 | `network.json` | `projects`, `societies`, `spinoff`, `collaborators` | 4 + 2 + 1 + 19 | Varies per section |
 | `research.json` | `projects`, `keywords` | 12 + 20 | `slug`, `title`, `sections[]`, `pubKeywords[]` |
@@ -180,7 +196,7 @@ git push origin main
 # 4. Sync to GitLab (mirror + GitLab Pages backup)
 bash scripts/sync-gitlab.sh "Same description"
 
-# 5. Deploy to mimic.polimi.it via FTPS (PRIMARY production channel, ~1-3 min)
+# 5. Deploy to www.mimic.polimi.it via FTPS (PRIMARY production channel, ~1-3 min)
 #    Requires Polimi network or GlobalProtect VPN active.
 npm run deploy:polimi
 ```
@@ -212,59 +228,62 @@ npm run deploy:polimi
    bash scripts/sync-gitlab.sh "Add new publication: Author et al. (Journal)"
    ```
 
-6. **Deploy to `mimic.polimi.it` via FTPS** (PRIMARY production channel — must be on Polimi network or GlobalProtect VPN):
+6. **Deploy to `www.mimic.polimi.it` via FTPS** (PRIMARY production channel — must be on Polimi network or GlobalProtect VPN):
    ```bash
    npm run deploy:polimi
    ```
-   This builds the site with `BASE_PATH=` (root URL), wipes `htdocs-SSL/` on the FTP server, and uploads the fresh `out/` folder. Takes ~1-3 minutes for a full upload (`out/` ≈ 46 MB).
+   This builds the site with `BASE_PATH=` (root URL), wipes `htdocs-SSL/` on the FTP server, and uploads the fresh `out/` folder. Takes ~1-3 minutes for a full upload (`out/` ≈ 40 MB); the site may answer with errors while the upload runs. The script does not check the result — do it yourself:
+   ```bash
+   for p in / /news/ /lab/; do curl -s -o /dev/null -w "%{http_code}  $p\n" "https://www.mimic.polimi.it$p"; done   # expect 200 three times
+   ```
 
 ---
 
 ## 4. Deploy Channels
 
-The site is deployed to **3 channels**. **Polimi FTPS is the primary production channel** (`mimic.polimi.it`). GitLab and GitHub serve as mirrors / source backup.
+The site is deployed to **3 channels**. **Polimi FTPS is the primary production channel** (`www.mimic.polimi.it`). GitLab and GitHub serve as mirrors / source backup; their Pages builds carry `noindex`.
 
-### 4.1 Polimi FTPS — PRIMARY (`mimic.polimi.it`)
+### 4.1 Polimi FTPS — PRIMARY (`www.mimic.polimi.it`)
 
 This is the live site. See [DEPLOY_FTPS.md](DEPLOY_FTPS.md) for the full operational details.
 
-- **URL:** `https://mimic.polimi.it`
+- **URL:** `https://www.mimic.polimi.it` (canonical). `mimic.polimi.it` redirects there (301, set server-side by ICT; `public/.htaccess` is ignored by the hosting).
 - **Server:** `131.175.186.58:2121` (hostname `web462.dmz.polimi.it`), user `mimic`
 - **Remote dir:** `htdocs-SSL/`
 - **Command:** `npm run deploy:polimi`
 - **Script:** [scripts/deploy-polimi-ftp.sh](scripts/deploy-polimi-ftp.sh)
-- **Approach:** wipe-and-reload. Empty `htdocs-SSL/` first, then upload entire `out/` from scratch (~1-3 min).
+- **Approach:** the script first tries "upload to a new folder, then swap"; on the Polimi server that always fails (the parent folder is not writable), so the warning "Swap deploy failed" is normal and it falls back to **wipe-and-reload**: empty `htdocs-SSL/`, then upload the entire `out/` from scratch (~1-3 min).
 - **Network requirement:** must be on Polimi network or **GlobalProtect VPN active** (covers `131.175.0.0/16`).
-- **Credentials:** `deploy.polimi.env` (copy from `deploy.polimi.env.example`).
-- **Critical FTPS settings (in the script):**
+- **Credentials:** `deploy.polimi.env` (copy from `deploy.polimi.env.example`; keep `FTP_PASS='...'` in single quotes).
+- **Critical FTPS settings (in the script, do not change):**
   - `set ftp:ssl-protect-data false` — data channel in clear (login still encrypted). Without this, transfers stall at 60-300 B/s.
-  - `set ssl:verify-certificate false` — server uses a self-signed cert.
   - `set ftp:passive-mode true` — required by the server.
-- **Skip rebuild:** `SKIP_BUILD=1 npm run sync:polimi` (uses existing `out/`).
-
-> **Apache 301 redirect:** as of May 2026, `mimic.polimi.it` may still be configured by Polimi ICT to redirect to GitLab Pages. To make the FTP-uploaded files actually serve, ICT must remove the redirect in the Apache VirtualHost and set `DocumentRoot` on `htdocs-SSL/`.
+  - Certificate: the server's is self-signed. If `deploy.polimi.cert.pem` exists (gitignored; how to fetch it is in the script header) the connection is verified against that copy; otherwise verification is off, with a warning.
+- **Skip rebuild:** `SKIP_BUILD=1 npm run sync:polimi` (uses an existing `out/` built with `npm run build:polimi`).
 
 ### 4.2 GitLab Pages (mirror)
 
 - **Repo:** `https://gitlab.polimi.it/DEIB/mimic.git`
 - **URL:** `https://mimic-224a25.pages.gitlab.polimi.it`
 - **Structure:** monorepo with `mimic-website/` (site) and `cardiac-video/` (separate tool)
-- **Sync script:** `bash scripts/sync-gitlab.sh "commit message"`
+- **Sync script:** `bash scripts/sync-gitlab.sh "commit message"` — never `git push` to GitLab directly
   - Clones/updates the GitLab repo in `.gitlab-clone/` (cached)
-  - Rsyncs website files into `mimic-website/` subfolder
+  - Exports **the last commit only** (`git archive HEAD`) into the `mimic-website/` subfolder: commit first, uncommitted changes are not sent; gitignored files (secrets, originals) cannot reach GitLab
+  - Copies `scripts/gitlab-ci.root.yml` to the monorepo root as `.gitlab-ci.yml`
   - Commits and pushes
-- **CI/CD:** [.gitlab-clone/.gitlab-ci.yml](.gitlab-clone/.gitlab-ci.yml) builds and deploys to GitLab Pages automatically. It also includes a manual `deploy_ftp` job (configure `FTP_PASS` as Protected+Masked CI/CD variable in Settings → CI/CD → Variables).
+- **CI/CD:** defined in [scripts/gitlab-ci.root.yml](scripts/gitlab-ci.root.yml) (edit that file, not the copy in `.gitlab-clone/`). On every push it builds and publishes GitLab Pages. The manual `deploy_ftp` job exists but is not used: production is deployed from your own computer.
+- **Runner:** the project has no shared runners. The only one is `gitlab-runner` on Marco's Mac, so pipelines run only while that Mac is on and the Pages mirror can lag behind. Production does not depend on it.
 - **CRITICAL LIMIT: artifact size must be under 100 MB.** See [Images](#11-images-rules-sizes--limits).
 - **Credentials:** `deploy.gitlab.env` (Personal Access Token with `read_repository` + `write_repository` scopes).
 - **Note:** Custom domains on GitLab Pages are disabled on the Polimi instance, so `mimic.polimi.it` cannot be served directly from here. Pages remains a useful preview/backup.
 
 ### 4.3 GitHub (source backup)
 
-- **Repo:** `https://github.com/ringo977/mimic.git` (remote `origin`)
+- **Repo:** `https://github.com/ringo977/mimic.git` (remote `origin`). **The repository is public**: never commit secrets or internal documents.
 - **Branch:** `main`
 - **Push:** `git push origin main`
-- **GitHub Pages:** available at `https://ringo977.github.io/mimic/` (basePath `/mimic`) — secondary/legacy.
-- **Deploy Pages:** `npm run publish:github` (builds + pushes `out/` to `gh-pages` branch).
+- **GitHub Pages:** `https://ringo977.github.io/mimic/` (basePath `/mimic`) — secondary mirror.
+- **Deploy Pages:** automatic. The workflow `.github/workflows/deploy-github-pages.yml` rebuilds and publishes to the `gh-pages` branch on every push to `main` (1-2 min), except pushes that only touch `scripts/`, `updates/`, `.md` or `.rtf` files. `npm run publish:github` does the same by hand and is normally not needed.
 
 ### npm scripts summary
 
@@ -273,10 +292,10 @@ This is the live site. See [DEPLOY_FTPS.md](DEPLOY_FTPS.md) for the full operati
 | `npm run dev` | Start dev server at localhost:3000 |
 | `npm run build` | Build for GitHub Pages (basePath `/mimic`) |
 | `npm run build:polimi` | Build with empty basePath (for FTPS / GitLab Pages) |
-| `npm run deploy:polimi` | Build + FTPS deploy to `mimic.polimi.it` (PRIMARY) |
+| `npm run deploy:polimi` | Build + FTPS deploy to `www.mimic.polimi.it` (PRIMARY) |
 | `npm run sync:polimi` | FTPS upload only (skip build, use existing `out/`) |
-| `npm run sync:gitlab` | Sync source to GitLab monorepo → auto-deploy Pages |
-| `npm run publish:github` | Build + push to GitHub Pages `gh-pages` branch |
+| `npm run sync:gitlab` | Sync the last commit to the GitLab monorepo → Pages (when the runner is on) |
+| `npm run publish:github` | Build + push to GitHub Pages `gh-pages` branch by hand (the workflow already does it on push) |
 | `npm run publish:all` | `publish:github` + `deploy:polimi` + `sync:gitlab` |
 
 ---
@@ -335,7 +354,7 @@ Add a new object at the **beginning** of the `publications` array (newest first)
 
 ```json
 {
-  "id": 106,
+  "id": 109,
   "authors": [
     "Surname, A.B.",
     "Surname, C.",
@@ -358,7 +377,7 @@ Add a new object at the **beginning** of the `publications` array (newest first)
 
 | Field | Format | Example |
 |-------|--------|---------|
-| `id` | Next available integer (current max: ~105) | `106` |
+| `id` | Next available integer (highest today: 108) | `109` |
 | `authors` | Array of `"Surname, Initials."` | `["Rasponi, M.", "Occhetta, P."]` |
 | `title` | Full paper title | `"A Novel Gut-on-Chip..."` |
 | `journal` | Journal or book name | `"Nature Biomedical Engineering"` |
@@ -386,7 +405,7 @@ Add at the **beginning** of the `news` array (newest first).
 
 ```json
 {
-  "id": 30,
+  "id": 41,
   "date": "2026-04-15",
   "title": "Short Descriptive Title",
   "excerpt": "Longer description. Shown in the expanded modal. Can be several sentences.",
@@ -403,17 +422,20 @@ Add at the **beginning** of the `news` array (newest first).
 
 | Tag | Use for |
 |-----|---------|
-| `"News"` | General news, updates |
+| `"News"` | General news, updates, press / media coverage |
+| `"Publication"` | A paper coming out |
 | `"Award"` | Awards, prizes, recognitions |
 | `"Conference"` | Conference participation, talks, posters |
 | `"Event"` | Events organized by the lab |
-| `"Outreach"` | Media, press, outreach activities |
+| `"Outreach"` | Outreach activities (schools, public engagement) |
+
+Tag colours live in `components/NewsCard.tsx`; the filter list is in `app/news/NewsPageClient.tsx`. A new tag must be added to both.
 
 ### News with photo gallery
 
 ```json
 {
-  "id": 30,
+  "id": 41,
   "date": "2026-06-01",
   "title": "Conference Name",
   "excerpt": "Description...",
@@ -578,17 +600,17 @@ sips -Z 800 public/images/team/name.jpg         # resize to max 800px
 
 ### CRITICAL: GitLab Pages 100 MB artifact limit
 
-The total build output (`out/` directory) must stay **under 100 MB**. Currently ~46 MB.
+The total build output (`out/` directory) must stay **under 100 MB**. Currently ~40 MB.
 
 **Rules to stay under the limit:**
 - Never commit original uncompressed photos (multi-MB PNGs from phones/cameras)
 - Always optimize images before committing
 - Keep original photos and internal documents in `assets-originals/` (project root), NEVER in `public/` — everything in `public/` gets copied into `out/` and uploaded to the server, even if gitignored
-- `assets-originals/` is excluded from git (`.gitignore`) and from the GitLab sync (`sync-gitlab.sh`); it lives only on the local Mac
+- `assets-originals/` is excluded from git (`.gitignore`), and therefore from the GitLab sync too (`sync-gitlab.sh` exports only committed files); it lives only on the local Mac
 
 **Check build size:**
 ```bash
-npm run build && du -sh out/
+npm run build:polimi && du -sh out/
 ```
 
 ---
@@ -599,7 +621,7 @@ The site uses different base paths depending on the deployment target.
 
 | Target | basePath | How to build |
 |--------|----------|-------------|
-| Polimi FTPS (`mimic.polimi.it`) | `` (empty) | `npm run build:polimi` (done by `deploy:polimi`) |
+| Polimi FTPS (`www.mimic.polimi.it`) | `` (empty) | `npm run build:polimi` (done by `deploy:polimi`) |
 | GitLab Pages (mirror) | `` (empty) | `BASE_PATH= npm run build` (done by GitLab CI) |
 | GitHub Pages | `/mimic` | `npm run build` (default) |
 | Local dev | `` (empty) | `npm run dev` |
@@ -620,18 +642,20 @@ The `/lab` route hosts an internal lab management tool, completely separate from
 - **Frontend:** `components/lab/LabApp.tsx` (client-only, `ssr: false`)
 - **Data types & mock data:** `data/lab-data.ts`
 - **Backend:** Supabase (auth, PostgreSQL, storage)
-- **Features:** instruments, reagents, cryo storage, bookings, wishlist, manuals, activity log, site stats, admin panel
-- **Auth:** email/password + optional TOTP MFA via Supabase
+- **Features:** instruments and bookings, reagents, cryo storage, wishlist, manuals, users, absences / smart working (mirrored on a Google calendar), activity log, row history and recovery, e-mail recap, site stats, admin panel
+- **Auth:** email/password via Supabase; people create their own account on the login page with a registration code. TOTP two-factor is **mandatory** for anyone with admin rights (Admin flag, or effective role admin / PI / lab manager / project manager), optional for the others.
 
-The lab app does **not** affect public site content. It uses `localStorage` for offline state and syncs with Supabase when configured.
+The lab app does **not** affect public site content. Data is loaded from Supabase at login and written back on every change (a red banner appears if a write is refused); there is no offline mode. The rules exist twice — in the app (`data/lab-data.ts`) and in the database (SQL functions, triggers, row level security): the database is the one that decides.
 
-Supabase credentials are set via environment variables (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`) — not committed to the repo.
+The Supabase project URL and the public (anon) key are written in `lib/supabase.ts` and `components/SiteAnalytics.tsx` as fallbacks — they are public by design, protection is in the database rules. `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` (see `.env.local.example`) are only needed to point a build at another project. The service-role key, by contrast, is a real secret and never goes in the repo.
+
+Administration (accounts, roles, backups, automations, SQL scripts, disaster recovery) is documented in `MANUALE_SITO.md`, sections 16–27.
 
 ### SEO & site analytics (added July 2026)
 
-- **`sitemap.xml` / `robots.txt`:** generated at build time by `app/sitemap.ts` and `app/robots.ts` (base URL `https://mimic.polimi.it`, `/lab/` disallowed for crawlers).
-- **Google Search Console:** URL-prefix property `https://mimic.polimi.it`, verified via meta tag in `app/layout.tsx` (`verification.google`). Search impressions/clicks live there.
-- **First-party page-view tracking:** `components/SiteAnalytics.tsx` inserts rows into the Supabase `page_views` table (schema + RLS in `scripts/supabase-site-analytics.sql`). It only runs on `mimic.polimi.it`, never on `/lab`, and only with analytics consent from the cookie banner. Aggregated stats (RPC `site_stats`) are shown in the lab app → **Site Stats** page (admin only).
+- **`sitemap.xml` / `robots.txt`:** generated at build time by `app/sitemap.ts` and `app/robots.ts` (base URL `https://www.mimic.polimi.it`, the canonical host; `/lab/` disallowed for crawlers).
+- **Google Search Console:** property verified via meta tag in `app/layout.tsx` (`verification.google`). Search impressions/clicks live there. Check that the property covers the `www` address.
+- **First-party page-view tracking:** `components/SiteAnalytics.tsx` inserts rows into the Supabase `page_views` table (schema + RLS in `scripts/supabase-site-analytics.sql`). It only runs on `www.mimic.polimi.it` / `mimic.polimi.it`, never on `/lab`, and only with analytics consent from the cookie banner. Aggregated stats (RPC `site_stats`) are shown in the lab app → **Site Stats** page (admin only).
 
 ---
 
@@ -643,8 +667,12 @@ These files contain secrets and are **never committed** (listed in `.gitignore`)
 |------|---------|----------|
 | `deploy.polimi.env` | FTP credentials for Polimi server | `deploy.polimi.env.example` |
 | `deploy.gitlab.env` | GitLab Personal Access Token | `deploy.gitlab.env.example` |
-| `mimic passwd.txt` | Lab passwords (local reference) | N/A |
-| `.env.local` | Supabase keys (if using lab) | N/A |
+| `deploy.polimi.cert.pem` | Copy of the FTPS server certificate (not a secret; used to verify the server) | command in the header of `scripts/deploy-polimi-ftp.sh` |
+| `.env.local` | Optional: point a build at another Supabase project | `.env.local.example` |
+| `ASSESSMENT_*.md` | Internal security assessments — **never** on GitHub | N/A |
+| `mimic passwd.txt`, `*.rtf` | Old notes with credentials: move them to a password manager and remove them from the folder | N/A |
+
+Where every other secret lives (Supabase Vault, Edge Function secrets, GitHub secrets, the backup key) is listed in `MANUALE_SITO.md`, section 28.
 
 ### Setup from scratch
 
@@ -689,8 +717,8 @@ node -e "JSON.parse(require('fs').readFileSync('data/research.json','utf8')); co
 The `out/` directory exceeds 100 MB. Fix:
 1. Check which images are too large: `find public/images -size +500k -exec ls -lhS {} +`
 2. Optimize or remove large files
-3. Make sure `public/images/news/Post/` is not tracked (it's in `.gitignore`)
-4. Verify: `npm run build && du -sh out/` (must be < 100 MB)
+3. Make sure no original photos or internal documents sit under `public/` (they belong in `assets-originals/`)
+4. Verify: `npm run build:polimi && du -sh out/` (must be < 100 MB)
 
 ### Image not showing
 
@@ -700,15 +728,17 @@ The `out/` directory exceeds 100 MB. Fix:
 
 ### Changes not visible after deploy
 
-- `mimic.polimi.it` (FTPS): changes are immediate after upload completes. If still seeing old version, hard-refresh (Cmd+Shift+R) or try incognito. If you see GitLab Pages content instead of your FTP files, the Apache 301 redirect is still active — ask Polimi ICT to remove it.
-- GitLab Pages (`mimic-XXXXX.pages.gitlab.polimi.it`): wait for CI pipeline (~1 min) at `gitlab.polimi.it/DEIB/mimic/-/pipelines`, then hard-refresh.
-- GitHub Pages: wait 1-2 minutes, then hard-refresh (Cmd+Shift+R).
+- `www.mimic.polimi.it` (FTPS): changes are immediate after upload completes. If still seeing old version, hard-refresh (Cmd+Shift+R) or try incognito. Remember that a `git push` or a GitLab sync does **not** update production: only `npm run deploy:polimi` does.
+- GitLab Pages (`mimic-XXXXX.pages.gitlab.polimi.it`): wait for the CI pipeline at `gitlab.polimi.it/DEIB/mimic/-/pipelines`, then hard-refresh. A pipeline stuck on "pending" means the Mac hosting the runner is off.
+- GitHub Pages: wait 1-2 minutes, then hard-refresh (Cmd+Shift+R). The workflow does not start for pushes that only touch `scripts/`, `updates/`, `.md` or `.rtf` files.
 
 ### GitLab sync fails
 
+The usual cause is an **expired Personal Access Token** (git reports an authentication error). Create a new one in GitLab → Preferences → Access Tokens (scopes `read_repository`, `write_repository`) and paste it into `deploy.gitlab.env` with an editor. Do not print that file in a terminal or paste it anywhere: it contains the token.
+
 ```bash
-# Check if token is valid
-cat deploy.gitlab.env
+# Check that the file has the three settings, without showing their values
+grep -c -E '^(GITLAB_TOKEN|GITLAB_REPO|GITLAB_SUBFOLDER)=' deploy.gitlab.env   # GITLAB_SUBFOLDER is optional: expect 2 or 3
 
 # Check if .gitlab-clone exists and is healthy
 ls -la .gitlab-clone/.git
@@ -726,15 +756,13 @@ See [DEPLOY_FTPS.md](DEPLOY_FTPS.md) for the full reference. Common issues:
 - **Transfers stall at 60-300 B/s**: `set ftp:ssl-protect-data` is `true` somewhere (e.g. in `~/.lftprc`). The script already disables it; if you ran lftp manually, add `set ftp:ssl-protect-data false`.
 - **`426 Failure reading network stream`**: same as above — disable SSL on the data channel.
 - **`500 Unknown SITE command`**: `ftp:use-site-chmod` not disabled. Script handles this.
-- **Cert verify error**: `set ssl:verify-certificate false` (server uses self-signed cert).
-- **Site shows GitLab Pages content instead of new FTP upload**: Apache 301 redirect is still active on `mimic.polimi.it`. Ask Polimi ICT to remove it from the VirtualHost and set `DocumentRoot` to `htdocs-SSL/`.
+- **Certificate error**: most likely ICT renewed the server's self-signed certificate and the local copy `deploy.polimi.cert.pem` no longer matches. Download it again with the command in the header of `scripts/deploy-polimi-ftp.sh` (VPN on).
+- **"Swap deploy failed"** in the output: expected on this server; the script then continues with wipe + reload.
+- **`command not found` right at the start**: the password in `deploy.polimi.env` has special characters and is not in single quotes.
 
 ```bash
-# Verify what was uploaded
-lftp -u "mimic,$FTP_PASS" -e 'cls -la htdocs-SSL/; quit' ftp://131.175.186.58:2121
-
-# Verify what mimic.polimi.it serves (should be 200 OK once redirect is removed)
-curl -I https://mimic.polimi.it
+# Verify what www.mimic.polimi.it serves (expect 200 three times)
+for p in / /news/ /lab/; do curl -s -o /dev/null -w "%{http_code}  $p\n" "https://www.mimic.polimi.it$p"; done
 ```
 
 ---

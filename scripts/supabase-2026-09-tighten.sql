@@ -2,7 +2,12 @@
 -- MiMic Lab Manager — September 2026 tightening migration
 -- ============================================================
 -- Run this in: Supabase Dashboard → SQL Editor. Idempotent.
--- Run LAST, after every other script (see supabase-schema-reference.sql).
+-- Order: step 11 of the procedure in supabase-schema-reference.sql. When it
+-- was written (September 2026) it was the last script; every migration
+-- written since builds on it. Do NOT re-run it on the live database: it
+-- would silently restore older versions of functions and policies that
+-- later scripts replaced (re-run all of those after it, in order, if you
+-- ever have to).
 --
 -- Closes the gaps found by the September 2026 assessment (§3.3, §4.1):
 --   1. lab_users.auth_user_id: identity now tied to auth.uid(), not just

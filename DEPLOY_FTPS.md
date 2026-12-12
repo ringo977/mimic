@@ -1,7 +1,13 @@
 # Deploy del sito MiMic via FTPS
 
-Documento operativo per il deploy del sito statico Next.js (`mimic-website`)
-sul server FTPS di PoliMi che ospita `mimic.polimi.it`.
+Scheda tecnica del deploy del sito statico Next.js sul server FTPS del
+Politecnico che ospita `www.mimic.polimi.it`: parametri del server, perché le
+impostazioni sono quelle che sono, cosa fa lo script.
+
+> Allineato al codice il 12 dicembre 2026. La procedura completa di
+> pubblicazione (tre canali, controlli finali) è in
+> [`MANUALE_SITO.md`](MANUALE_SITO.md), sezioni 14 e 15: se questo documento
+> e il manuale si contraddicono, vale il manuale.
 
 ---
 
@@ -12,164 +18,148 @@ sul server FTPS di PoliMi che ospita `mimic.polimi.it`.
 | Host | `131.175.186.58` (hostname interno: `web462.dmz.polimi.it`) |
 | Porta | `2121` (FTPS esplicito su porta non standard) |
 | User | `mimic` |
-| Password | da gestire come segreto, **mai in chiaro nel repo** |
+| Password | nel file locale `deploy.polimi.env` (gitignored), **mai nel repo** |
 | Directory di destinazione | `htdocs-SSL/` |
-| URL pubblico | `https://mimic.polimi.it` (senza `www`) |
+| URL pubblico | `https://www.mimic.polimi.it` (indirizzo canonico) |
+
+`https://mimic.polimi.it` (senza `www`) risponde con un 301 verso `www`,
+conservando il percorso (verificato il 12/12/2026). Lo fa la configurazione
+del server, insieme alle intestazioni di sicurezza principali: il file
+`public/.htaccess` viene caricato ma **ignorato** (`AllowOverride None`,
+verificato il 26/09/2026), tanto che la pagina 404 del sito non è servita e
+l'intestazione `Permissions-Policy` manca. Ciò che dipende dal server si chiede
+a ICT (`hosting@polimi.it`).
 
 ### Particolarità del server da tenere a mente
 
-- **Certificato self-signed** intestato a `web462.dmz.polimi.it`. La verifica
-  del certificato fallisce sempre, va disattivata lato client
-  (`set ssl:verify-certificate false`).
+- **Certificato self-signed** intestato a `web462.dmz.polimi.it`: la verifica
+  standard fallisce sempre. Lo script lo **verifica contro una copia locale**
+  (`deploy.polimi.cert.pem`, gitignored) se il file esiste; se manca, prosegue
+  senza verifica e lo dice con un avviso. Per scaricare la copia (con la VPN
+  attiva):
+
+  ```bash
+  openssl s_client -connect 131.175.186.58:2121 -starttls ftp </dev/null \
+    2>/dev/null | openssl x509 > deploy.polimi.cert.pem
+  ```
+
+  Se ICT rinnova il certificato la verifica fallisce: riscaricarlo con lo
+  stesso comando.
 - **Il canale dati TLS è instabile**: con `ftp:ssl-protect-data true` (default)
   i trasferimenti vanno a 60–300 B/s e si bloccano con errori
   `426 Failure reading network stream`. Va disattivata la cifratura del
   canale dati (`set ftp:ssl-protect-data false`). Il login resta cifrato,
   i file viaggiano in chiaro — accettabile per un sito pubblico.
 - **`SITE CHMOD` non supportato**: il server non accetta i comandi per
-  modificare i permessi (`MFF` e `SITE CHMOD`). Senza opportuni flag, lftp
-  riempie l'output di errori innocui. Si silenziano con
+  modificare i permessi (`MFF` e `SITE CHMOD`). Si evitano con
   `set ftp:use-site-chmod false` e `mirror --no-perms`.
 - **Modalità passiva obbligatoria** (`set ftp:passive-mode true`).
-- **Il canale dati TLS non si aggancia da remoto**: il deploy va fatto da
-  rete PoliMi (eduroam o VPN GlobalProtect non sempre sufficienti — la VPN
-  copre la subnet `131.175.0.0/16`, verificare con `route -n get 131.175.186.58`
-  che il gateway sia `utun*` di GlobalProtect).
+- **Raggiungibile solo dalla rete del Politecnico** o con la VPN
+  GlobalProtect attiva (copre la subnet `131.175.0.0/16`). Verifica:
+  `route -n get 131.175.186.58` deve passare da un'interfaccia `utun*`.
+- **La cartella superiore a `htdocs-SSL/` non è scrivibile** (`mkdir` → 550,
+  verificato il 26/09/2026): non si può caricare in una cartella nuova e
+  scambiarla con quella in linea (vedi sezione 3).
 
-### Velocità tipica raggiunta
+### Tempi
 
-- Singolo file su cartella vuota: ~56 KiB/s
-- Mirror di 296 file / 100 MB su cartella vuota: **~5 minuti, ~310 KiB/s**
-  (dato storico; da settembre 2026 `out/` ≈ 46 MB → **~1–3 minuti**)
-- Mirror su cartella già piena del deploy precedente: **si blocca** dopo i
-  primi file (vedi sezione 4).
-
----
-
-## 2. Configurazione Next.js
-
-Il sito è un export statico Next.js. Il `next.config.js` originale usava
-`basePath: '/mimic'` perché era pensato per GitLab Pages sotto
-`gitlab.polimi.it/.../mimic`. Per il deploy su `mimic.polimi.it` (root del
-dominio), `basePath` e `assetPrefix` **devono essere vuoti**:
-
-```js
-/** @type {import('next').NextConfig} */
-const nextConfig = {
-  output: 'export',
-  images: {
-    unoptimized: true,
-  },
-  basePath: '',
-  assetPrefix: '',
-}
-
-module.exports = nextConfig
-```
-
-Il build genera la cartella `out/` con tutto il sito statico pronto
-all'upload.
+- `out/` oggi: circa **40 MB, 305 file** → upload completo in **1–3 minuti**.
+- Dato storico (primavera 2026, 296 file / 100 MB): ~5 minuti, ~310 KiB/s.
+- Mirror su cartella già piena del deploy precedente: **si blocca** (sezione 4).
 
 ---
 
-## 3. Comando di deploy manuale
+## 2. Build per il server Polimi
 
-Comando lftp testato e funzionante. Da lanciare dalla root del progetto
-(quella che contiene `out/`).
+Il sito è un export statico Next.js (`output: 'export'`). In `next.config.js`
+il `basePath` dipende dalla variabile d'ambiente `BASE_PATH`:
+
+- `/mimic` è il default dei build di produzione, e serve al mirror
+  **GitHub Pages** (`ringo977.github.io/mimic/`);
+- per `www.mimic.polimi.it` (radice del dominio) deve essere **vuoto**:
+  `npm run build:polimi` (= `BASE_PATH= next build`). Lo fa già lo script di
+  deploy.
+
+`trailingSlash: true` non va tolto: fa creare `lab/index.html`, senza il quale
+Apache risponde 403 su `/lab/`.
+
+Il build scrive la cartella `out/`, pronta per l'upload.
+
+---
+
+## 3. Comando di deploy
+
+Dalla radice del progetto, con la VPN attiva (o dalla rete Polimi):
 
 ```bash
-lftp -u 'mimic,LA_TUA_PASSWORD' -e "
+npm run deploy:polimi                 # build + upload
+SKIP_BUILD=1 npm run sync:polimi      # solo upload di un out/ già costruito con build:polimi
+```
+
+Prerequisiti: `brew install lftp`; `deploy.polimi.env` copiato da
+`deploy.polimi.env.example` e compilato.
+
+> ⚠️ **Apici singoli obbligatori se la password contiene caratteri speciali**
+> (`!`, `;`, spazi, `$`, ...). `deploy.polimi.env` viene caricato con `source`
+> da bash: senza apici una password tipo `abc;xyz` viene interpretata come
+> comando e il deploy fallisce subito con `command not found`. Scrivere
+> sempre `FTP_PASS='...'`.
+
+### Cosa fa `scripts/deploy-polimi-ftp.sh`
+
+1. Legge `deploy.polimi.env`; si ferma se manca o se `lftp` non è installato.
+2. Esegue `npm run build:polimi` (salvo `SKIP_BUILD=1`).
+3. Toglie `.DS_Store` e `.gitkeep` da `out/`.
+4. Sceglie le impostazioni TLS: certificato verificato contro
+   `deploy.polimi.cert.pem` se c'è, altrimenti nessuna verifica (con avviso).
+5. **Tentativo A — upload + swap:** carica in `htdocs-SSL.new/` e poi scambia
+   le cartelle. Sul server Polimi **fallisce sempre** (cartella superiore non
+   scrivibile): l'avviso "Swap deploy failed" è normale. Il ramo resta nello
+   script nel caso la configurazione dell'hosting cambi.
+6. **Ripiego B — svuota e ricarica:** `cd htdocs-SSL`, `glob -a rm -rf *`,
+   poi `mirror -R --parallel=2 --no-perms out .`. Durante l'upload (1–3
+   minuti) il sito può rispondere con errori.
+7. Stampa "Done". **Non controlla che il sito risponda**: farlo a mano, ad
+   esempio `curl -s -o /dev/null -w "%{http_code}\n" https://www.mimic.polimi.it/`.
+
+### Impostazioni lftp usate (da non cambiare)
+
+| Impostazione | Scopo |
+|---|---|
+| `set ftp:ssl-force true` | Forza FTPS (rifiuta il ripiego in chiaro) |
+| `set ftp:ssl-protect-data false` | Canale dati in chiaro (necessario per la velocità) |
+| `set ssl:verify-certificate true` + `ssl:ca-file` + `ssl:check-hostname false` | Con `deploy.polimi.cert.pem`: verifica contro la copia locale. Il file viene copiato in `/tmp` perché lftp non apre percorsi con spazi |
+| `set ssl:verify-certificate false` | Solo se la copia del certificato manca |
+| `set ftp:passive-mode true` | Modalità passiva |
+| `set ftp:use-site-chmod false` | Non invia `SITE CHMOD` |
+| `set ftp:use-mdtm false` | Non interroga i timestamp remoti |
+| `set cmd:fail-exit true` | Un comando fallito ferma tutto: un `cd` fallito non deve mai diventare un `rm -rf` nella cartella sbagliata |
+| `lftp --norc` | Ignora `~/.lftprc`, che potrebbe riattivare le opzioni sopra |
+| `glob -a rm -rf *` | `-a` = tutti i tipi di voce. Senza, `glob` espande solo i file e le cartelle (`_next/`, `images/`, …) non venivano mai svuotate (trovato il 26/09/2026). `*` non prende i dotfile: `.htaccess` sopravvive e viene poi sovrascritto dal mirror |
+| `mirror -R --no-perms --parallel=2` | Upload (locale → remoto), senza replicare i permessi Unix, due file alla volta |
+
+### Comando lftp equivalente, per un'emergenza
+
+Se lo script non fosse utilizzabile, questo è il nocciolo del ripiego B. Va
+lanciato dalla radice del progetto dopo `npm run build:polimi`, con la
+password nella variabile d'ambiente `FTP_PASS` (non scriverla nel comando: resta
+nella cronologia della shell).
+
+```bash
+lftp --norc -u "mimic,$FTP_PASS" -e "
   set ftp:ssl-force true;
   set ftp:ssl-protect-data false;
   set ssl:verify-certificate false;
   set ftp:passive-mode true;
   set ftp:use-site-chmod false;
   set ftp:use-mdtm false;
+  set cmd:fail-exit true;
   cd htdocs-SSL;
   glob -a rm -rf *;
-  mirror -R --verbose --no-perms ../out/ .;
-  quit
+  mirror -R --parallel=2 --no-perms out .;
+  bye
 " ftp://131.175.186.58:2121
 ```
-
-Il flusso è:
-
-1. Connessione FTPS sulla 2121 con login cifrato e canale dati in chiaro
-2. `cd htdocs-SSL` nella cartella del sito
-3. `glob -a rm -rf *` svuota completamente la cartella (vedi nota in sezione 4)
-4. `mirror -R --verbose --no-perms ../out/ .` carica ricorsivamente l'intera
-   `out/` nella cartella corrente (`htdocs-SSL/`)
-
-### Spiegazione dei flag
-
-| Flag | Scopo |
-|---|---|
-| `set ftp:ssl-force true` | Forza FTPS (rifiuta fallback in chiaro) |
-| `set ftp:ssl-protect-data false` | Canale dati in chiaro (necessario per velocità) |
-| `set ssl:verify-certificate false` | Accetta il cert self-signed |
-| `set ftp:passive-mode true` | Modalità passiva |
-| `set ftp:use-site-chmod false` | Non invia `SITE CHMOD` |
-| `set ftp:use-mdtm false` | Non interroga timestamp remoti |
-| `mirror -R` | Reverse mirror = upload (locale → remoto) |
-| `--no-perms` | Non tenta di replicare permessi Unix |
-| `--verbose` | Mostra il progresso file per file |
-
-### Script bash riutilizzabile
-
-Salvare come `deploy.sh` nella root di `mimic-website/`, rendere eseguibile
-con `chmod +x deploy.sh`, lanciare con `./deploy.sh`:
-
-```bash
-#!/bin/bash
-set -e
-
-FTP_HOST="131.175.186.58"
-FTP_PORT="2121"
-FTP_USER="mimic"
-FTP_PASS="${FTP_PASS:?FTP_PASS env variable is required}"
-
-echo "🏗️  Building..."
-npm run build
-
-echo "🧹 Cleaning remote htdocs-SSL/..."
-lftp -u "$FTP_USER,$FTP_PASS" -e "
-  set ftp:ssl-force true;
-  set ftp:ssl-protect-data false;
-  set ssl:verify-certificate false;
-  cd htdocs-SSL;
-  glob -a rm -rf *;
-  quit
-" ftp://$FTP_HOST:$FTP_PORT
-
-echo "🚀 Uploading..."
-lftp -u "$FTP_USER,$FTP_PASS" -e "
-  set ftp:ssl-force true;
-  set ftp:ssl-protect-data false;
-  set ssl:verify-certificate false;
-  set ftp:passive-mode true;
-  set ftp:use-site-chmod false;
-  mirror -R --verbose --no-perms out/ htdocs-SSL/;
-  quit
-" ftp://$FTP_HOST:$FTP_PORT
-
-echo "✅ Done! Check https://mimic.polimi.it"
-```
-
-La password va passata come variabile d'ambiente, **non scritta nello script**:
-
-```bash
-export FTP_PASS='LA_TUA_PASSWORD'
-./deploy.sh
-```
-
-> ⚠️ **Apici singoli obbligatori se la password contiene caratteri speciali**
-> (`!`, `;`, spazi, `$`, ...). Vale anche per `deploy.polimi.env`, che viene
-> caricato con `source` da bash: senza apici una password tipo `abc;xyz`
-> viene interpretata come comando e il deploy fallisce subito con un errore
-> `command not found`. Scrivere sempre `FTP_PASS='...'`.
-
-Aggiungere `deploy.sh` a `.gitignore` se contiene segreti, oppure tenerlo
-versionato leggendo solo da `$FTP_PASS`.
 
 ---
 
@@ -177,132 +167,73 @@ versionato leggendo solo da `$FTP_PASS`.
 
 Durante i test è emerso che `mirror` **si blocca** quando la cartella remota
 contiene già i file di un deploy precedente (anche identici): carica solo i
-file "extra" del locale (es. `.DS_Store`, `.gitkeep`) e poi entra in un
-loop di confronti che gira a 60–300 B/s. Su 296 file ci mette ore o non
-finisce mai.
+file "extra" del locale e poi entra in un ciclo di confronti che gira a
+60–300 B/s. Su trecento file ci mette ore o non finisce mai.
 
-**Soluzione adottata**: svuotare prima `htdocs-SSL/` con
-`glob -a rm -rf *` e poi caricare da zero. Lo svuotamento è quasi istantaneo
-e il successivo upload va alla velocità teorica (~310 KiB/s, ~5 minuti per
-l'intero sito).
+**Soluzione adottata**: svuotare prima `htdocs-SSL/` con `glob -a rm -rf *`
+e poi caricare da zero. Lo svuotamento è quasi istantaneo e l'upload va alla
+velocità piena. Il prezzo è qualche minuto di sito incompleto a ogni deploy.
 
-In alternativa, per deploy incrementali si può usare `mirror --only-newer
---ignore-time --no-perms` ma non è stato testato e ha mostrato comportamenti
-imprevedibili in alcuni casi. Il pattern "svuota e ricarica" è meno
-elegante ma robusto e veloce.
+Un mirror incrementale (`mirror --only-newer --ignore-time --no-perms`) non è
+stato messo a punto: nelle prove ha dato comportamenti imprevedibili.
 
 ---
 
-## 5. Deploy automatico via GitLab CI/CD
+## 5. GitLab CI/CD
 
-Il repository sta su `gitlab.polimi.it/DEIB/mimic`. Il `.gitlab-ci.yml`
-reale sta nella **root del monorepo** ed è versionato qui come
-`scripts/gitlab-ci.root.yml`: `scripts/sync-gitlab.sh` lo copia a ogni sync
-(modificare quello, non il clone). Contiene build + Pages e il deploy FTP
-manuale. Attenzione: il progetto **non ha runner condivisi**; l'unico runner
-è `gitlab-runner` sul Mac di Marco (Homebrew, executor shell), quindi le
-pipeline girano solo con quel Mac acceso e `image:` viene ignorato. Lo schema
-del deploy FTP, in sintesi:
+Il repository GitLab è `gitlab.polimi.it/DEIB/mimic`, un monorepo: il sito sta
+nella sottocartella `mimic-website/`. Il `.gitlab-ci.yml` vero sta nella
+**radice del monorepo** ed è versionato qui come `scripts/gitlab-ci.root.yml`:
+`scripts/sync-gitlab.sh` lo copia a ogni sync (modificare quello, non la copia
+in `.gitlab-clone/`).
 
-```yaml
-stages:
-  - build
-  - deploy
+La pipeline, a ogni push su `main`:
 
-variables:
-  FTP_HOST: "131.175.186.58"
-  FTP_PORT: "2121"
-  FTP_USER: "mimic"
+- `build`: `npm ci --legacy-peer-deps` e build con `BASE_PATH=` e
+  `FORCE_NOINDEX=1` (il mirror non deve essere indicizzato);
+- `pages`: pubblica `out/` su GitLab Pages (`mimic-XXXXXX.pages.gitlab.polimi.it`),
+  limite 100 MB;
+- `deploy_ftp`: **manuale e non usato**. È lo stesso "svuota e ricarica" via
+  lftp, e richiederebbe la variabile `FTP_PASS` in GitLab → `DEIB/mimic` →
+  Settings → CI/CD → Variables (Protected + Masked), oggi non necessaria.
 
-build:
-  stage: build
-  image: node:20
-  script:
-    - npm ci
-    - npm run build
-  artifacts:
-    paths:
-      - out/
-    expire_in: 1 hour
+**Il deploy in produzione non passa da GitLab**: si fa dal proprio computer con
+`npm run deploy:polimi`. Un push o un sync **non** aggiornano
+`www.mimic.polimi.it`.
 
-deploy:
-  stage: deploy
-  image: alpine:latest
-  before_script:
-    - apk add --no-cache lftp
-  script:
-    - |
-      lftp -u "$FTP_USER,$FTP_PASS" -e "
-        set ftp:ssl-force true;
-        set ftp:ssl-protect-data false;
-        set ssl:verify-certificate false;
-        set ftp:passive-mode true;
-        set ftp:use-site-chmod false;
-        cd htdocs-SSL;
-        glob -a rm -rf *;
-        mirror -R --verbose --no-perms ../out/ .;
-        quit
-      " ftp://$FTP_HOST:$FTP_PORT
-  dependencies:
-    - build
-  only:
-    - main
-```
-
-### Configurazione delle variabili CI/CD
-
-Su GitLab → progetto `mimic-website` → `Settings` → `CI/CD` → `Variables`:
-
-- Key: `FTP_PASS`
-- Value: la password FTP
-- Flag: **Protected** ✓, **Masked** ✓
-
-In questo modo la password non compare mai nei log di build.
-
-### Verifica preliminare: i runner GitLab raggiungono il server FTP?
-
-I runner di `gitlab.polimi.it` devono poter aprire connessioni in uscita
-verso `131.175.186.58:2121` (e sulle porte dinamiche del canale dati
-passivo). Se sono nella stessa rete DMZ del server FTP funzionano subito.
-Se sono esterni, il primo job di deploy fallirà con timeout — in quel caso
-chiedere ai tecnici PoliMi di whitelistare gli IP dei runner sul firewall
-del server FTP.
+Attenzione: il progetto **non ha runner condivisi**. L'unico runner è
+`gitlab-runner` sul Mac di Marco (Homebrew, executor `shell`): le pipeline
+girano solo con quel Mac acceso e `image:` viene ignorato. Chi subentra registra
+un proprio runner, o accetta un mirror GitLab Pages non aggiornato. Se un giorno
+si volesse usare `deploy_ftp`, il runner dovrebbe anche poter raggiungere
+`131.175.186.58:2121` e le porte del canale dati passivo.
 
 ---
 
-## 6. Stato attuale di `mimic.polimi.it`
+## 6. Storia: il vecchio redirect verso GitLab Pages
 
-Verifica con `curl -I https://mimic.polimi.it`:
+Nella primavera 2026, quando questo documento è nato, `mimic.polimi.it`
+rispondeva con un **redirect 301** verso GitLab Pages e i file caricati in
+`htdocs-SSL/` non erano serviti. Quel redirect non esiste più: **il sito in
+linea è quello caricato via FTPS**. Verifica (eseguita il 12/12/2026):
 
+```bash
+curl -sI https://www.mimic.polimi.it/ | head -1                  # HTTP/1.1 200 OK
+curl -sI https://mimic.polimi.it/ | grep -i -E '^(HTTP|location)'  # 301 → https://www.mimic.polimi.it/
 ```
-HTTP/1.1 301 Moved Permanently
-Location: https://mimic-224a25.pages.gitlab.polimi.it/
-```
 
-Apache fa **redirect 301** verso GitLab Pages. I file caricati su
-`htdocs-SSL/` quindi **non sono ancora serviti**: il sito visibile è
-quello di GitLab Pages.
-
-Per attivare davvero il deploy via FTPS bisogna chiedere ai tecnici
-PoliMi di:
-
-1. Rimuovere il redirect 301 dal VirtualHost Apache di `mimic.polimi.it`
-2. Configurare il `DocumentRoot` su `htdocs-SSL/`
-
-Strategia consigliata: caricare prima il sito completo via FTPS (così
-quando tolgono il redirect è subito online), poi inviare la richiesta ai
-tecnici.
+Se un giorno la risposta tornasse a essere un 301 verso
+`*.pages.gitlab.polimi.it`, il VirtualHost è tornato a una configurazione
+vecchia: scrivere a `hosting@polimi.it`.
 
 ---
 
 ## 7. Checklist operativa rapida
 
-- [ ] `next.config.js` con `basePath: ''` e `assetPrefix: ''`
-- [ ] `npm run build` → genera `out/` (verificare ~100 MB, ~296 file)
-- [ ] Da rete PoliMi o VPN GlobalProtect attiva
-- [ ] `export FTP_PASS='...'`
-- [ ] `./deploy.sh` (manuale) oppure push su `main` (CI/CD)
-- [ ] Verificare upload con
-      `lftp -u 'mimic,$FTP_PASS' -e 'cls -la htdocs-SSL/; quit' ftp://131.175.186.58:2121`
-- [ ] Quando i tecnici tolgono il redirect: `curl -I https://mimic.polimi.it`
-      deve restituire `200 OK`
+- [ ] `out/` sotto i 100 MB: `npm run build:polimi && du -sh out/` (oggi ~40 MB, ~305 file)
+- [ ] Rete Polimi o VPN GlobalProtect attiva
+- [ ] `deploy.polimi.env` presente, password tra apici singoli
+- [ ] `npm run deploy:polimi` (oppure `SKIP_BUILD=1 npm run sync:polimi` subito dopo il build)
+- [ ] Atteso nell'output: "Swap deploy failed" → "Done (wipe + reload)"
+- [ ] Verifica (attesi tre `200`):
+      `for p in / /news/ /lab/; do curl -s -o /dev/null -w "%{http_code}  $p\n" "https://www.mimic.polimi.it$p"; done`

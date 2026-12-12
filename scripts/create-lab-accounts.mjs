@@ -19,7 +19,8 @@
  * RLS: use it only here, on your machine, and never paste it anywhere else.
  * Add --dry-run to see what would happen without creating anything.
  *
- * Fixing a wrong address (password unchanged; also update lab_users.email):
+ * Fixing a wrong address (password unchanged; then set the same e-mail on the
+ * person's card in Admin Panel → Users → Edit):
  *
  *   node scripts/create-lab-accounts.mjs --rename old@x.it=new@y.it [--rename ...]
  */
@@ -54,7 +55,9 @@ if (renames.length) {
     const { error } = await sb.auth.admin.updateUserById(u.id, { email: newEmail, email_confirm: true });
     console.log(error ? `FAILED ${oldEmail}: ${error.message}` : `renamed ${oldEmail} -> ${newEmail}`);
   }
-  console.log('\nnow run in the SQL editor, for each one:\n  UPDATE lab_users SET email = \'new\' WHERE lower(email) = \'old\';');
+  // Not a plain UPDATE from the SQL editor: without an admin session
+  // trg_protect_lab_user_fields refuses any change of lab_users.email.
+  console.log('\nnow set the same new e-mail on each person\'s card: Lab Manager → Admin Panel → Users → Edit.\n(The two e-mails must stay identical. A plain UPDATE lab_users from the SQL editor is refused by the database.)');
   process.exit(0);
 }
 
