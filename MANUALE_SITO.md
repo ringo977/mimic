@@ -1823,7 +1823,7 @@ Al cambio del gestore conviene sostituire tutto ciò che la persona uscente cono
 |---|---|---|
 | "Missing deploy.polimi.env" | File di credenziali assente | [Sezione 3](#3-preparare-un-computer-da-zero) |
 | Non si connette all'FTP | Non si è sulla rete Polimi | Attivare GlobalProtect. Verifica: `route -n get 131.175.186.58` deve passare da un'interfaccia `utun` |
-| "Login incorrect" | Password cambiata, o non tra apici singoli | Correggere `deploy.polimi.env` |
+| "530 Login incorrect" | Password cambiata o scaduta, account bloccato, oppure password non tra apici singoli | Non insistere con i tentativi (rischio di blocco). Controllare `deploy.polimi.env`; se il file non è cambiato dall'ultimo deploy riuscito, scrivere a ICT (`hosting@polimi.it`). Il sito in linea non viene toccato: lo script si ferma prima di cancellare |
 | Errore di certificato | Il server ha un certificato nuovo | Riscaricare `deploy.polimi.cert.pem` |
 | "Swap deploy failed" seguito da "Falling back" | Normale su questo server | Nessuno |
 | Trasferimento lentissimo o "426 Failure reading network stream" | `ftp:ssl-protect-data` attivo | Usare lo script, non lftp a mano |
@@ -1906,6 +1906,7 @@ Corretti il 12/12/2026, da provare una volta sul sito vero perché le prove sono
 I punti aperti che riguardano la sicurezza non sono elencati qui: sono nei file `ASSESSMENT_*.md`, che restano in locale.
 
 ### In sospeso al 12/12/2026
+- **Deploy in produzione delle correzioni del 12/12/2026** (Home → Documents Available, Export PDFs): quel giorno il server FTP ha rifiutato l'accesso ("530 Login incorrect") con la password che il 2/12 funzionava. Il sito in linea è rimasto quello del 2/12; GitHub, GitLab e il mirror GitHub Pages sono aggiornati. Da fare: verificare la password con ICT, aggiornare `deploy.polimi.env`, poi `npm run deploy:polimi`. Controllo: `curl -sI https://www.mimic.polimi.it/lab/index.html | grep -i last-modified` deve dare la data del deploy.
 - Eseguire in produzione `scripts/supabase-2026-12-signup-code-on-reactivation.sql` (prima: Snapshot now ed Export Database). Controllo che sia stato fatto: `SELECT tgattr::text = '' FROM pg_trigger WHERE tgname = 'trg_lab_issue_signup_code';` deve restituire `true`.
 - Pubblicazione 108 (Advanced Biology): confermare come scrivere il quarto autore. Sul sito è "Torres Garcia, R."; l'editore lo indicizza come "Garcia, R.T.".
 - Confermare che `scripts/supabase-2026-11-closure-days.sql` sia stato eseguito. Controllo: `SELECT tgname FROM pg_trigger WHERE tgname = 'bookings_enforce_closures';` deve restituire una riga.
