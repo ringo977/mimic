@@ -1,11 +1,16 @@
 # MiMic Lab — Apache config for mimic.polimi.it (September 2026)
 #
 # STATUS (verified live 26/09/2026): the Polimi hosting is configured with
-# AllowOverride None, so this file is currently IGNORED by Apache (even an
-# invalid .htaccess causes no error). It is kept in the repo so that it takes
-# effect automatically if ICT ever enables overrides. Until then, the apex→www
-# redirect and the security headers below must be requested to ICT
-# (hosting@polimi.it) directly.
+# AllowOverride None, so this file is IGNORED by Apache (even an invalid
+# .htaccess causes no error). It is kept in the repo so that it takes effect
+# automatically if ICT ever enables overrides.
+#
+# STATUS 12/12/2026 (checked with curl): the server itself now does part of
+# what is written below — mimic.polimi.it answers 301 → www.mimic.polimi.it
+# (path kept) and the responses carry HSTS, X-Content-Type-Options,
+# X-Frame-Options, Referrer-Policy. That is ICT's VirtualHost, not this file:
+# Permissions-Policy is absent and a missing page gets Apache's stock 404,
+# not /404.html. Those two still have to be asked to ICT (hosting@polimi.it).
 #
 # Everything is wrapped in <IfModule> so a missing module degrades
 # gracefully instead of causing a 500.
