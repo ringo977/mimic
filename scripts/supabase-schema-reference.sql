@@ -156,6 +156,14 @@
 --      then supabase-2026-11-wishlist-deferred.sql (status 'deferred' + pi_comment;
 --        protect_wishlist_status v3: requester may resubmit deferred → pending).
 --        sender mimiclab.polimi@gmail.com verified on Brevo — no DNS needed)
+--      then supabase-2026-12-gcal-absences.sql (approved absences / smart working
+--        on a Google calendar, one way: gcal_sync_state, gcal_desired_events,
+--        gcal_sync_begin / gcal_sync_finish (service role), gcal_sync_tick on
+--        pg_cron 'mimic-gcal-sync' every minute → pg_net → Edge Function
+--        gcal-sync (supabase/functions/gcal-sync, deployed with Verify JWT off).
+--        Needs the Edge Function secrets GOOGLE_SERVICE_ACCOUNT_JSON and
+--        GCAL_CALENDAR_ID, and the new project's URL in gcal_sync_state.function_url.
+--        Check: SELECT * FROM gcal_sync_status();)
 --      then supabase-2026-09-data-api-grants.sql (LAST. A project created after
 --        30 May 2026 grants nothing on new public tables, so the Data API
 --        answers "permission denied" despite correct RLS. Restores the old

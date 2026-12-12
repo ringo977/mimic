@@ -1,0 +1,9 @@
+# Supabase CLI — only what the Edge Functions of this repo need.
+# Database changes are NOT managed from here: they are the SQL scripts in
+# scripts/, run by hand in the SQL Editor.
+project_id = "vfruyyrpriymhmelgidr"
+
+# Called by pg_cron through pg_net, without a key: the function does nothing
+# unless the database has a run pending (see scripts/supabase-2026-12-gcal-absences.sql).
+[functions.gcal-sync]
+verify_jwt = false
