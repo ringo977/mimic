@@ -21,8 +21,9 @@
 // Secrets (Dashboard → Edge Functions → Secrets):
 //   GOOGLE_SERVICE_ACCOUNT_JSON   the whole JSON key file of the service account
 //   GCAL_CALENDAR_ID              Calendar settings → "Integrate calendar" → Calendar ID
-//   SB_SECRET_KEY                 only if the legacy service_role key is ever
-//                                 disabled (SUPABASE_SERVICE_ROLE_KEY is built in)
+// The database key is built in (SUPABASE_SERVICE_ROLE_KEY, or the new
+// SUPABASE_SECRET_KEYS when the legacy keys are switched off): nothing to set.
+// SB_SECRET_KEY, if ever added by hand, is tried first.
 //
 // Deploy:
 //   supabase functions deploy gcal-sync --project-ref <ref> --no-verify-jwt
@@ -34,7 +35,9 @@ const GOOGLE_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 const SOURCE = "absence"; // extendedProperties.private.mimicSource
 const BUDGET_MS = 40_000; // stop starting new writes after this; the next run continues
 const MAX_WRITES = 250; // per run
-const PARALLEL = 4;
+// One write at a time: Google refuses bursts on a single calendar
+// ("Rate Limit Exceeded" after ~60 inserts at 4 in parallel, 12/12/2026).
+const PARALLEL = 1;
 
 interface Desired {
   id: string;
@@ -70,6 +73,10 @@ class GoogleError extends Error {
   constructor(public status: number, message: string, public reason: string) {
     super(message);
   }
+  /** Google asks to slow down: not a fault, the rest is done by the next runs. */
+  get rateLimited(): boolean {
+    return this.status === 429 || (this.status === 403 && /rateLimitExceeded|quotaExceeded/i.test(this.reason));
+  }
 }
 
 const env = (name: string): string => (Deno.env.get(name) ?? "").trim();
@@ -82,20 +89,58 @@ function json(body: unknown, status = 200): Response {
 // ------------------------------------------------------------
 // Database (PostgREST, service role)
 // ------------------------------------------------------------
+function stringsIn(value: unknown, out: string[]): void {
+  if (typeof value === "string") {
+    if (value.trim()) out.push(value.trim());
+  } else if (Array.isArray(value)) {
+    for (const v of value) stringsIn(v, out);
+  } else if (value && typeof value === "object") {
+    const o = value as Record<string, unknown>;
+    if ("default" in o) stringsIn(o.default, out);
+    for (const [k, v] of Object.entries(o)) if (k !== "default") stringsIn(v, out);
+  }
+}
+
+/**
+ * Keys that may open the database, in the order they are tried:
+ * SB_SECRET_KEY (set by hand, optional), the built-in legacy service_role
+ * key, then the built-in new secret keys (SUPABASE_SECRET_KEYS, a JSON
+ * dictionary). The first one the database accepts is kept.
+ */
+function databaseKeys(): string[] {
+  const fromDictionary: string[] = [];
+  try {
+    stringsIn(JSON.parse(env("SUPABASE_SECRET_KEYS") || "null"), fromDictionary);
+  } catch {
+    // not JSON: ignored
+  }
+  const secretOnes = fromDictionary.filter((k) => k.startsWith("sb_secret_"));
+  const all = [env("SB_SECRET_KEY"), env("SUPABASE_SERVICE_ROLE_KEY"), ...(secretOnes.length ? secretOnes : fromDictionary)];
+  return [...new Set(all.filter(Boolean))];
+}
+
+let acceptedKey = "";
+
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const base = env("SUPABASE_URL");
-  const key = env("SB_SECRET_KEY") || env("SUPABASE_SERVICE_ROLE_KEY");
-  if (!base || !key) throw new Error("database access not configured");
-  const res = await fetch(`${base}/rest/v1/rpc/${fn}`, {
-    method: "POST",
-    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify(args),
-  });
-  if (!res.ok) {
+  const keys = [...new Set([acceptedKey, ...databaseKeys()].filter(Boolean))];
+  if (!base || keys.length === 0) throw new Error("database access not configured");
+  let status = 0;
+  for (const key of keys) {
+    const res = await fetch(`${base}/rest/v1/rpc/${fn}`, {
+      method: "POST",
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify(args),
+    });
+    if (res.ok) {
+      acceptedKey = key;
+      return (await res.json()) as T;
+    }
+    status = res.status;
     await res.body?.cancel();
-    throw new Error(`database call ${fn} failed (HTTP ${res.status})`);
+    if (status !== 401 && status !== 403) break; // not a key problem: another key would not help
   }
-  return (await res.json()) as T;
+  throw new Error(`database call ${fn} failed (HTTP ${status})`);
 }
 
 // ------------------------------------------------------------
@@ -175,12 +220,13 @@ async function google<T>(token: string, method: string, path: string, body?: unk
     if (res.ok) return data as T;
 
     const reason: string = data?.error?.errors?.[0]?.reason ?? "";
-    const busy = res.status === 429 || res.status >= 500 || (res.status === 403 && /rateLimitExceeded/i.test(reason));
-    if (busy && attempt < 2) {
-      await sleep(800 * (attempt + 1));
+    const error = new GoogleError(res.status, data?.error?.message ?? `HTTP ${res.status}`, reason);
+    // wait 1, 2, 4 seconds (plus a little) before giving up on this request
+    if ((error.rateLimited || res.status >= 500) && attempt < 3) {
+      await sleep(1000 * 2 ** attempt + Math.floor(Math.random() * 250));
       continue;
     }
-    throw new GoogleError(res.status, data?.error?.message ?? `HTTP ${res.status}`, reason);
+    throw error;
   }
 }
 
@@ -251,7 +297,7 @@ async function sync(begin: Begin, started: number): Promise<Outcome> {
     if (e instanceof GoogleError && e.status === 404) {
       throw new SyncError(`calendar not found: check GCAL_CALENDAR_ID and that the calendar is shared with ${account.client_email}`);
     }
-    if (e instanceof GoogleError && e.status === 403) {
+    if (e instanceof GoogleError && e.status === 403 && !e.rateLimited) {
       throw new SyncError(`Google refused access to the calendar (${e.message}): share it with ${account.client_email} and enable the Google Calendar API in the Google Cloud project`);
     }
     throw e;
@@ -311,6 +357,7 @@ async function sync(begin: Begin, started: number): Promise<Outcome> {
   let errors = 0;
   let firstError = "";
   let stop = false;
+  let limited = "";
 
   const worker = async () => {
     while (!stop && Date.now() - started < BUDGET_MS) {
@@ -320,6 +367,12 @@ async function sync(begin: Begin, started: number): Promise<Outcome> {
         await ops[i].run();
         done[ops[i].kind]++;
       } catch (e) {
+        if (e instanceof GoogleError && e.rateLimited) {
+          // Google asks to slow down even after waiting: this write and the rest go to the next run
+          limited = e.message;
+          stop = true;
+          continue;
+        }
         errors++;
         const message = e instanceof Error ? e.message : String(e);
         if (!firstError) firstError = message;
@@ -330,21 +383,27 @@ async function sync(begin: Begin, started: number): Promise<Outcome> {
   };
   await Promise.all(Array.from({ length: PARALLEL }, worker));
 
-  const processed = done.inserted + done.updated + done.deleted + errors;
+  const written = done.inserted + done.updated + done.deleted;
+  const left = ops.length - written - errors;
   const detail: Record<string, unknown> = {
     ...done,
     expected: desired.length,
     found: existing.length,
-    left: ops.length - processed,
+    left,
     ms: Date.now() - started,
   };
+  if (limited) detail.rate_limited = true;
   if (errors > 0) {
     detail.errors = errors;
     detail.error = /writer access|forbidden/i.test(firstError)
       ? `Google refused to write (${firstError}): share the calendar with ${account.client_email} with "Make changes to events"`
       : `Google: ${firstError}`;
+  } else if (limited && written === 0) {
+    // nothing went through at all: report it, so the retries are spaced out
+    detail.error = `Google is limiting the writes on this calendar (${limited}): nothing written, it will be tried again later`;
   }
-  return { ok: errors === 0, partial: errors === 0 && processed < ops.length, detail };
+  const ok = !detail.error;
+  return { ok, partial: ok && left > 0, detail };
 }
 
 // ------------------------------------------------------------

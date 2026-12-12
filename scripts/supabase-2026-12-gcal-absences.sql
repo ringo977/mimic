@@ -366,12 +366,18 @@ BEGIN
 END $$;
 
 -- ------------------------------------------------------------
--- 7. First run + check. Expect one row: state "requested, waiting for the
---    Edge Function" and events_expected = the approved absences from 60 days
---    ago onwards. Half a minute later run again
+-- 7. Check. Expect one row with events_expected = the approved absences from
+--    60 days ago onwards; state "never synced yet" on a first install. The
+--    first run is left to the cron job, within a minute: asking for it here,
+--    in the same transaction that creates gcal_sync_begin(), reaches the Data
+--    API before it has reloaded its schema ("gcal_sync_begin failed (HTTP 404)",
+--    seen on 12/12/2026; it clears by itself at the next retry).
+--    Two minutes later run again
 --      SELECT * FROM gcal_sync_status();
 --    and expect state "ok — in sync" with the counts in last_result.
 -- ------------------------------------------------------------
-SELECT gcal_sync_now();
+NOTIFY pgrst, 'reload schema';
+
+UPDATE gcal_sync_state SET fail_count = 0, next_attempt_at = NULL;
 
 SELECT * FROM gcal_sync_status();
