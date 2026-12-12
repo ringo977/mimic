@@ -11,6 +11,7 @@ import {todayStr, rolePermissions, formatTime, formatDate, isWorkingHour, buildB
 import type { Booking, Instrument, LabUser, BookingSettings, SeriesMode, Absence } from '@/data/lab-data';
 import { fetchBookingsForSlot } from '@/lib/supabase-data';
 import MultiDayFields from './MultiDayFields';
+import { openManualFile } from './ManualsPage';
 
 const INSTRUMENT_PALETTE = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#ef4444', '#14b8a6', '#f97316', '#6366f1', '#84cc16', '#a855f7'];
 
@@ -1504,12 +1505,13 @@ export default function DashboardPage({ onNavigate }: Props) {
           </h2>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {manuals.filter(m => m.fileUrl).map(doc => (
-              <a
+              // file_url is a path in the private bucket, not a link: it has to be
+              // exchanged for a signed URL, as the Manuals page does.
+              <button
                 key={doc.id}
-                href={doc.fileUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-3 p-3 bg-purple-50 rounded-xl hover:bg-purple-100 transition-colors group"
+                type="button"
+                onClick={() => openManualFile(doc.fileUrl!)}
+                className="flex items-center gap-3 p-3 bg-purple-50 rounded-xl hover:bg-purple-100 transition-colors group text-left w-full"
               >
                 <div className="w-8 h-8 rounded-lg bg-purple-100 group-hover:bg-purple-200 flex items-center justify-center text-purple-600">
                   <Download size={14} />
@@ -1518,7 +1520,7 @@ export default function DashboardPage({ onNavigate }: Props) {
                   <p className="text-xs font-medium text-gray-900 font-manrope truncate">{doc.title}</p>
                   <p className="text-[10px] text-gray-500 font-manrope">{doc.fileName || 'PDF'} &middot; {formatDate(doc.lastUpdated)}</p>
                 </div>
-              </a>
+              </button>
             ))}
           </div>
         </div>

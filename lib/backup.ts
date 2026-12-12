@@ -148,6 +148,17 @@ export async function importDatabaseJSON(json: string): Promise<{
 // ============================================================
 const BUCKET = 'manuals';
 
+/**
+ * Storage lists a folder as an entry of its parent with no id and no
+ * metadata (a file always has both). The bucket root holds `trash/` as soon
+ * as one manual has been deleted: downloading "trash" fails, and a failed
+ * download aborts the whole backup. The trash is not part of the backup — it
+ * only serves History → Recently deleted on this same project.
+ */
+export function isStorageFolder(entry: { id?: string | null; metadata?: unknown }): boolean {
+  return entry.id == null && entry.metadata == null;
+}
+
 export async function exportPDFsZip(): Promise<Blob | null> {
   const { data: files, error } = await supabase.storage.from(BUCKET).list('', { limit: 1000 });
   if (error) throw new Error(`Could not list the PDF files: ${error.message}`);
@@ -189,7 +200,7 @@ export async function exportPDFsZip(): Promise<Blob | null> {
   // skip: collect the failures and abort (same rule as exportDatabaseJSON).
   const failed: string[] = [];
   for (const file of files) {
-    if (file.name.startsWith('.') || file.name.endsWith('/')) continue;
+    if (isStorageFolder(file) || file.name.startsWith('.') || file.name.endsWith('/')) continue;
     const { data: blob, error: dlError } = await supabase.storage.from(BUCKET).download(file.name);
     if (!blob) { failed.push(`${file.name}${dlError ? ` (${dlError.message})` : ''}`); continue; }
 
@@ -212,6 +223,7 @@ export async function exportPDFsZip(): Promise<Blob | null> {
   if (failed.length > 0) {
     throw new Error(`PDF backup aborted — ${failed.length} file(s) could not be downloaded: ${failed.join(', ')}`);
   }
+  if (usedPaths.size === 0) return null;   // only folders in the bucket: nothing to back up
   zip.file('manifest.json', JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), files: manifest }, null, 2));
 
   return zip.generateAsync({ type: 'blob' });
