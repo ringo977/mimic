@@ -1,0 +1,103 @@
+# Stato del progetto e attività
+
+Aggiornato al 13/12/2026. Contiene solo ciò che si può confermare: dal codice, da un comando eseguito, oppure da una fonte indicata. L'elenco completo dei limiti noti è in [`MANUALE_SITO.md`](../MANUALE_SITO.md), sezione 31.
+
+**Come leggere le sigle**
+
+- **[V]** verificato nel codice o nei file del repository il 13/12/2026.
+- **[P]** provato eseguendo un comando (data indicata).
+- **[C]** da confermare: riportato dal manuale o da conversazioni precedenti, non verificabile dal repository.
+
+Questo file invecchia in fretta: chi chiude un'attività la toglie da qui e aggiorna la data.
+
+---
+
+## 1. Stato verificato il 13/12/2026
+
+| Cosa | Stato | |
+|---|---|---|
+| Repository | Alla stesura di questi documenti `main` era al commit `a156e5c`, uguale a `origin/main` su GitHub; i documenti sono nel commit successivo | **[P]** |
+| Produzione `www.mimic.polimi.it` | Risponde `200` su `/`, `/news/`, `/lab/`. In linea c'è il build del **2/12/2026** | **[P]** |
+| Mirror GitHub Pages | Risponde `200`; ultime esecuzioni del workflow riuscite (12/12/2026). Contiene già le correzioni del 12/12 | **[P]** |
+| Mirror GitLab | Sincronizzato il 12/12/2026. Stato della pipeline e di Pages non verificato | **[P]** 12/12 · **[C]** |
+| Controllo dei tipi | `npx tsc --noEmit`: nessun errore | **[P]** |
+| Lint | `npm run lint`: nessun errore, avvisi noti | **[P]** |
+| Dati | I sei file JSON sono validi; nessun `id` doppio in pubblicazioni e news; gallerie e didascalie delle news della stessa lunghezza | **[P]** |
+| Build | `npm run build:polimi`: 32 pagine, 305 file, 43 MB | **[P]** |
+| Server di sviluppo | `npm run dev`: `200` su `/`, `/news/`, `/publications/`, `/research/cardiac-tissue/`, `/lab/` | **[P]** |
+| Contenuti | 107 pubblicazioni (id più alto 108), 39 news (id più alto 40), 2 PI e 24 membri, 5 grant correnti e 21 passati, 12 topic di ricerca | **[P]** |
+| Automazione "Keep Supabase Alive" (GitHub Actions) | Ultima esecuzione riuscita il 12/12/2026 | **[P]** |
+| Backup settimanale del database (repository privato) | Ultime tre esecuzioni riuscite: 23/11, 30/11, 7/12/2026 | **[P]** |
+
+## 2. Attività aperte
+
+### In attesa di Marco o di terzi
+
+1. **Deploy in produzione delle correzioni del 12/12/2026** (commit `330f914`: i PDF nella Home del Lab Manager, l'esportazione dei PDF). Il 12/12 il server FTP ha rifiutato l'accesso con `530 Login incorrect` perché la password FTP era scaduta; è attesa una nuova password. Quando arriva: Marco aggiorna `deploy.polimi.env` (password tra apici singoli) e chiede il deploy (`npm run deploy:polimi`). Fino ad allora nessun tentativo di accesso al server. **[P]** l'errore · causa indicata da Marco il 13/12/2026
+   Controllo: `curl -sI https://www.mimic.polimi.it/lab/index.html | grep -i last-modified` deve dare la data del deploy.
+2. **`scripts/supabase-2026-12-signup-code-on-reactivation.sql`: non è stato possibile verificare se sia stato eseguito in produzione.** **[C]** Va controllato dal SQL Editor di Supabase con la query qui sotto; se non risulta eseguito, va eseguito dopo "Snapshot now" ed "Export Database".
+   Controllo: `SELECT tgattr::text = '' FROM pg_trigger WHERE tgname = 'trg_lab_issue_signup_code';` deve restituire `true`.
+3. **Provare sul sito vero le due correzioni del Lab Manager**, dopo il punto 1: Home → Documents Available apre il PDF; Admin → Backup → Export PDFs produce lo ZIP. Sono state provate solo su copie locali. **[C]**
+4. **Pubblicazione 108:** confermare la forma del quarto autore. Sul sito è "Torres Garcia, R."; l'editore lo indicizza come "Garcia, R.T.". **[C]**
+5. **Confermare che `scripts/supabase-2026-11-closure-days.sql` sia stato eseguito.** **[C]**
+   Controllo: `SELECT tgname FROM pg_trigger WHERE tgname = 'bookings_enforce_closures';` deve restituire una riga.
+6. **Condividere il calendario Google delle assenze** con i membri, in sola lettura. **[C]**
+7. **Al passaggio di consegne:** cambiare l'indirizzo di risposta (`reply_to`) dei recap via e-mail (manuale, sezione 22.2). **[C]**
+
+### Documentazione per il passaggio a Claude Code
+
+8. `docs/ARCHITETTURA.md`, `docs/DEPLOY.md`, `docs/STATO_E_ATTIVITA.md` e `CLAUDE.md` (nuovi), con le modifiche collegate a `README.md`, `MANUALE_SITO.md` e alla regola di Cursor, sono stati scritti il 13/12/2026 e approvati da Marco prima del commit. Push e sincronizzazione su GitLab avvengono solo su sua richiesta. **[P]**
+
+### Da decidere
+
+9. **Due serie di istruzioni per assistenti:** `.cursor/rules/site-operations.mdc` (Cursor) e `CLAUDE.md`. Se si lavora solo con Claude Code, decidere se mantenere la prima: due copie tendono a divergere.
+10. **`npm run publish:all`, `publish:github`, `deploy`** e il job `deploy_ftp` di GitLab: esistono ma sono fuori dalla procedura (vedi [`DEPLOY.md`](DEPLOY.md), sezione 5). Decidere se tenerli.
+
+## 3. Problemi noti
+
+Confermati oggi nel codice. Nessuno è urgente.
+
+**Sito pubblico**
+
+- In `research.json` tredici sezioni indicano un'immagine che non esiste in `public/`. Due hanno un video al suo posto; le altre undici escono senza figura. **[P]**
+- Pubblicazioni correlate ai topic: il confronto è per parti di parola. Nel topic Liver quattro degli undici articoli sono trovati per la parola "delivery"; il topic Respiratory non ne trova nessuno. **[P]**
+- Pagina Network: i due link verso Grants e Contact sono scritti senza prefisso (`href="/grants"`, `href="/contact"`) e quindi non funzionano sul mirror GitHub. In produzione sì. **[V]**
+- Non esistono test automatici. **[V]**
+- File non usati: `components/ContactForm.tsx`, `data/collaborations.json`, il pacchetto `react-leaflet`. **[V]**
+- Un indirizzo inesistente mostra la pagina 404 di Apache, non quella del sito; manca l'intestazione `Permissions-Policy`. Dipende dal server. **[C]** visto il 12/12/2026
+
+**Lab Manager**
+
+- `components/lab/AdminPage.tsx`, righe 311 e 430: i messaggi di archiviazione e cancellazione di un utente invitano ancora a disattivare l'account nella dashboard di Supabase. Secondo gli script SQL ora lo fa il database. **[V]** il testo · **[C]** il comportamento in produzione
+- Una modifica a `lab_users` fatta dal SQL Editor viene rifiutata dal trigger `protect_lab_user_fields`; la procedura è nel manuale, sezione 21. **[P]** 12/12/2026, su un database di prova
+- Gli altri limiti (PDF fuori dal backup automatico, nessun aggiornamento in tempo reale, fiale non modificabili, filtri del registro, import CSV, assenze e festività, piano gratuito di Supabase) sono nel manuale, sezione 31. **[C]** non riverificati oggi
+
+## 4. Decisioni recenti
+
+**Confermate dal codice o dalla cronologia di git** **[V]**
+
+| Quando | Decisione | Dove si vede |
+|---|---|---|
+| 12/12/2026 | Ogni membro attivo senza accesso ha un codice di registrazione, anche un alumno che rientra; un codice esistente non viene mai sostituito | commit `330f914`, script SQL di dicembre |
+| 12/12/2026 | I PDF si aprono sempre con un indirizzo firmato; l'esportazione salta la cartella `trash/` | commit `330f914` |
+| 12/12/2026 | `MANUALE_SITO.md` è il documento di riferimento; gli altri documenti sono stati allineati al codice | commit `d100c0d`, `6f52389` |
+| dicembre 2026 | Assenze e smart working copiati su Google Calendar da una Edge Function avviata dal database | commit `d41483c`, `8364fe9` |
+| 28/09/2026 | Il backup settimanale del database gira su GitHub Actions in un repository privato, non su GitLab, perché l'unico runner GitLab è un Mac personale | commenti in `scripts/ci-db-backup.sh`, `scripts/gitlab-ci.root.yml` |
+| 26/09/2026 | Mappa della pagina Network su OpenStreetMap, dopo che il servizio precedente ha iniziato a richiedere una chiave | commento in `components/NetworkMap.tsx` |
+| 26/09/2026 | Il deploy FTPS svuota e ricarica la cartella remota: lo scambio di cartelle non è permesso dal server | commenti in `scripts/deploy-polimi-ftp.sh` |
+| settembre 2026 | Su GitLab vanno solo i file tracciati da git: per costruzione, i file ignorati non possono finirci | commento in `scripts/sync-gitlab.sh` |
+| 2026 | L'host canonico è `www.mimic.polimi.it`; i mirror GitHub e GitLab non sono indicizzabili | `app/layout.tsx`, `scripts/gitlab-ci.root.yml` |
+| 2026 | `/join` è solo un rimando a `/contact`; `/lab` è escluso dai motori con un meta tag e non con `robots.txt` | commenti in `app/join/page.tsx`, `app/robots.ts` |
+
+**Riportate da conversazioni precedenti, non ricavabili dal codice** **[C]**
+
+- Primavera 2026: si è provato a fare di GitLab Pages il canale principale dietro il dominio del Politecnico. Il servizio ICT ha riferito che il reverse proxy non era affidabile; la produzione è rimasta sull'FTPS. La storia è riassunta in `DEPLOY_FTPS.md`.
+- Le foto del team non sono state ricompresse ulteriormente: proposta fatta e rifiutata nella primavera 2026.
+
+## 5. Che cosa non si può confermare dal repository
+
+- Quali script SQL sono stati eseguiti sul database in produzione.
+- Le impostazioni del progetto Supabase (autenticazione, segreti, attività pianificate) e lo stato della Edge Function pubblicata.
+- La configurazione di Brevo, del calendario Google e del repository privato dei backup, a parte l'esito delle ultime esecuzioni.
+- La configurazione del server web del Politecnico.
+- Chi, oltre a Marco, ha accesso ai vari servizi e dove sono custodite le credenziali (il manuale, sezione 28, dice dove dovrebbero essere).

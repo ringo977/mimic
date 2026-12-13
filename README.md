@@ -1,27 +1,69 @@
 # MiMic Lab Website — Politecnico di Milano
 
-Sito web del **MiMic Lab** (Microfluidics and Biomimetic Microsystems Laboratory), DEIB, Politecnico di Milano. Online su **[www.mimic.polimi.it](https://www.mimic.polimi.it)**.
+Sito web del **MiMic Lab** (Microfluidics and Biomimetic Microsystems Laboratory), DEIB, Politecnico di Milano. In produzione su **[www.mimic.polimi.it](https://www.mimic.polimi.it)**.
 
-Sito statico Next.js 14 (`output: 'export'`): i contenuti pubblici vivono in file JSON (`data/`), il build produce HTML/CSS/JS puri in `out/`. Include il **Lab Manager** (`/lab`), app interna di gestione laboratorio basata su Supabase.
+## Cosa contiene
 
-## 📚 Documentazione
+- **Sito pubblico.** Next.js 14 con export statico (`output: 'export'`): i contenuti stanno in `data/*.json`, le immagini in `public/images/`, e il build produce HTML, CSS e JavaScript nella cartella `out/`. Non c'è un server applicativo.
+- **Lab Manager** (`/lab`). Applicazione interna del laboratorio (strumenti, reagenti, criobanca, ordini, manuali, assenze). Gira tutta nel browser e usa Supabase per autenticazione, database PostgreSQL e archivio dei PDF.
+- **Script.** Pubblicazione (`scripts/deploy-polimi-ftp.sh`, `scripts/sync-gitlab.sh`), 56 script SQL del database (`scripts/supabase-*.sql`), una Edge Function per il calendario delle assenze (`supabase/functions/gcal-sync`).
+
+Il repository GitHub è **pubblico**: niente credenziali, niente file `ASSESSMENT_*.md`, niente da `assets-originals/`.
+
+## Documentazione
 
 | Documento | Contenuto |
 |---|---|
-| [`MANUALE_SITO.md`](MANUALE_SITO.md) | **Manuale completo** (italiano), il documento di riferimento: sito pubblico, pubblicazione, Lab Manager, database e script SQL, automazioni, backup, disaster recovery, credenziali, manutenzione |
-| [`SITE_UPDATE_GUIDE.md`](SITE_UPDATE_GUIDE.md) | Guida operativa rapida (inglese): come aggiornare contenuti e pubblicare |
-| [`DEPLOY_FTPS.md`](DEPLOY_FTPS.md) | Scheda tecnica del deploy FTPS su www.mimic.polimi.it (parametri del server, perché delle impostazioni) |
+| [`MANUALE_SITO.md`](MANUALE_SITO.md) | **Manuale completo**, il documento di riferimento: sito pubblico, pubblicazione, Lab Manager, database e script SQL, automazioni, backup, disaster recovery, credenziali, manutenzione |
+| [`docs/ARCHITETTURA.md`](docs/ARCHITETTURA.md) | Pagine, CSS e JavaScript condivisi, componenti, dipendenze, punti delicati |
+| [`docs/DEPLOY.md`](docs/DEPLOY.md) | Come si pubblica il sito, con ciò che è verificato e ciò che non lo è |
+| [`docs/STATO_E_ATTIVITA.md`](docs/STATO_E_ATTIVITA.md) | Stato attuale, attività aperte, problemi noti, decisioni recenti |
+| [`CLAUDE.md`](CLAUDE.md) | Istruzioni essenziali per lavorare sul progetto con Claude Code |
+| [`SITE_UPDATE_GUIDE.md`](SITE_UPDATE_GUIDE.md) | Guida operativa rapida (inglese): aggiornare i contenuti e pubblicare |
+| [`DEPLOY_FTPS.md`](DEPLOY_FTPS.md) | Scheda tecnica del deploy FTPS (parametri del server, motivo delle impostazioni) |
 
-## 🚀 Quick start
+`PROJECT_SUMMARY.md`, `SETUP_INSTRUCTIONS.md` e la cartella `updates/` sono documenti storici di gennaio 2026: non descrivono il sito attuale.
+
+## Avvio in locale
+
+Servono Node.js 20 o successivo (con npm) e git.
 
 ```bash
-npm install
-npm run dev          # sviluppo locale su http://localhost:3000
+npm ci               # dipendenze: cancella e ricrea node_modules (.npmrc imposta già legacy-peer-deps)
+npm run dev          # http://localhost:3000 — il Lab Manager è su /lab
 ```
 
-## 📝 Aggiornare i contenuti
+Non serve nessun file `.env`. **Attenzione:** senza `.env.local` il Lab Manager in locale si collega al database vero del laboratorio (l'indirizzo del progetto Supabase e la chiave pubblica hanno un valore predefinito in `lib/supabase.ts`). Qualunque cosa si salvi da `/lab` in locale finisce in produzione.
 
-Tutti i contenuti pubblici sono in `data/*.json`:
+## Verifica
+
+Il progetto non ha test automatici. I controlli disponibili sono questi:
+
+```bash
+# 1. Tipi TypeScript: nessun output = nessun errore
+npx tsc --noEmit
+
+# 2. Lint: deve terminare senza errori (restano avvisi noti su <img> e dipendenze di hook)
+npm run lint
+
+# 3. JSON valido, per ogni file di dati modificato
+node -e "JSON.parse(require('fs').readFileSync('data/news.json','utf8')); console.log('OK')"
+
+# 4. Build di produzione e dimensione (deve restare sotto 100 MB)
+npm run build:polimi && du -sh out/
+```
+
+Poi si guardano nel browser, con `npm run dev`, le pagine toccate dalla modifica.
+
+Dopo una pubblicazione in produzione:
+
+```bash
+for p in / /news/ /lab/; do curl -s -o /dev/null -w "%{http_code}  $p\n" "https://www.mimic.polimi.it$p"; done
+```
+
+Il risultato atteso è `200` tre volte.
+
+## Aggiornare i contenuti
 
 | File | Contenuto |
 |---|---|
@@ -30,47 +72,20 @@ Tutti i contenuti pubblici sono in `data/*.json`:
 | `data/team.json` | Team: PI, membri, alumni |
 | `data/grants.json` | Grant correnti e passati |
 | `data/network.json` | Collaborazioni, società, spin-off, mappa |
-| `data/research.json` | Topic di ricerca (con pagine di dettaglio) |
+| `data/research.json` | Topic di ricerca (ognuno ha una pagina di dettaglio) |
 
-Le immagini vanno in `public/images/` (team 800×800 <200 KB, news ~1200 px <300 KB). Le foto originali ad alta risoluzione vanno in `assets-originals/` (fuori da git e dal deploy), **mai** in `public/`.
+Le immagini vanno in `public/images/` (team 800×800 px sotto 200 KB, news circa 1200 px di larghezza sotto 300 KB). Le foto originali ad alta risoluzione vanno in `assets-originals/`, fuori da git e dal sito, **mai** in `public/`: tutto ciò che sta in `public/` viene pubblicato.
 
-Dopo ogni modifica, valida il JSON:
+Formati, tag e regole di ogni file: [`MANUALE_SITO.md`](MANUALE_SITO.md), sezioni 8 e 9.
 
-```bash
-node -e "JSON.parse(require('fs').readFileSync('data/news.json','utf8')); console.log('OK')"
-```
+## Pubblicazione
 
-## 🌍 Pubblicazione (3 canali)
+Tre canali: **Polimi FTPS** (produzione, `www.mimic.polimi.it`), GitHub (sorgente e mirror su GitHub Pages), GitLab del Politecnico (mirror). La procedura è in [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
-**Polimi FTPS è il canale di produzione primario.**
+## Tech stack
 
-```bash
-# 1. Sorgente su GitHub (il mirror GitHub Pages si ricostruisce da solo)
-git add … && git commit -m "…" && git push origin main
+Next.js 14 (App Router, export statico) · TypeScript · Tailwind CSS · Framer Motion · Lucide React · Leaflet (mappa della pagina Network) · Supabase (Lab Manager e statistiche delle visite)
 
-# 2. Mirror su GitLab Polimi (invia l'ultimo commit)
-bash scripts/sync-gitlab.sh "messaggio"
-
-# 3. Produzione: www.mimic.polimi.it via FTPS (~1-3 min, richiede rete Polimi o VPN GlobalProtect)
-npm run deploy:polimi
-```
-
-| Canale | URL | basePath | Note |
-|---|---|---|---|
-| **Polimi FTPS** | `www.mimic.polimi.it` | *(vuoto)* | **Produzione.** Credenziali in `deploy.polimi.env` (gitignored) |
-| GitLab Pages | `mimic-XXXXXX.pages.gitlab.polimi.it` | *(vuoto)* | Mirror, build via CI (solo quando il runner è acceso). Sync **solo** con `scripts/sync-gitlab.sh` |
-| GitHub Pages | `ringo977.github.io/mimic/` | `/mimic` | Mirror, ricostruito a ogni push su `main` (`origin`). Il repository è **pubblico**: niente segreti |
-
-## 🛠️ Tech stack
-
-Next.js 14 (App Router, static export) · TypeScript · Tailwind CSS · Framer Motion · Lucide React · Leaflet (mappa network) · Supabase (Lab Manager e statistiche delle visite: auth, PostgreSQL, storage, una Edge Function per il calendario delle assenze)
-
-## 🔍 SEO e statistiche
-
-- `sitemap.xml` e `robots.txt` generati al build (`app/sitemap.ts`, `app/robots.ts`)
-- Proprietà verificata su Google Search Console (meta tag in `app/layout.tsx`)
-- Statistiche visite first-party (Supabase `page_views`, con consenso cookie) — dashboard in Lab Manager → Site Stats
-
-## 📄 License
+## License
 
 © 2026 MiMic Lab, Politecnico di Milano. All rights reserved.
