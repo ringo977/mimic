@@ -1868,7 +1868,7 @@ Al cambio del gestore conviene sostituire tutto ciò che la persona uscente cono
 Stato al 12/12/2026. Non sono urgenze: sono le cose che chi gestisce il sito deve sapere per non restarne sorpreso.
 
 ### Sito pubblico
-1. **Immagini mancanti nei topic di ricerca.** In `research.json` tredici sezioni indicano un file che non esiste in `public/images/research/`: `cardiac-genetic.jpg`, `joints-shear.jpg`, `brain-3d.jpg`, `brain-circuits.jpg`, `lung-copd.jpg`, `liver-dili.jpg`, `vasculature-myocardium.jpg`, `vasculature-bbb.jpg`, `tumour-gbm.jpg`, `tumour-melanoma.jpg`, `multi-liver-heart.jpg`, `multi-liver-tumour.jpg`, `tech-sensors.jpg`. Due hanno un video al loro posto; le altre undici sezioni escono senza figura.
+1. **Immagini mancanti nei topic di ricerca.** In `research.json` tredici sezioni indicano un file che non esiste in `public/images/research/`: `cardiac-genetic.jpg`, `joints-shear.jpg`, `brain-3d.jpg`, `brain-circuits.jpg`, `lung-copd.jpg`, `liver-dili.jpg`, `vasculature-myocardium.jpg`, `vasculature-bbb.jpg`, `tumour-gbm.jpg`, `tumour-melanoma.jpg`, `multi-liver-heart.jpg`, `multi-liver-tumour.jpg`, `tech-sensors.jpg`. Due hanno un video al loro posto; le altre undici sezioni escono senza figura. Manca inoltre un quattordicesimo file, `liver.jpg`, che non è la figura di una sezione ma l'immagine della card del topic Liver: nella pagina Research quella card mostra un riquadro grigio (verificato il 13/12/2026; per ora resta così, vedi `docs/STATO_E_ATTIVITA.md`).
 2. **Pubblicazioni correlate imprecise.** Il confronto è per pezzi di parola: "liver" trova anche "delivery" (quattro articoli nel topic Liver). Il topic Respiratory non ne trova nessuna.
 3. **Didascalia delle gallerie con una sola foto:** non viene mostrata.
 4. **Pagina 404 e intestazione `Permissions-Policy`:** `.htaccess` è ignorato, quindi un indirizzo inesistente mostra la pagina 404 standard di Apache, non quella del sito. Si può chiedere a ICT. Il reindirizzamento verso `www` e le altre intestazioni di sicurezza sono invece già attivi sul server ([sezione 14](#14-i-tre-canali-di-pubblicazione)).
@@ -1921,7 +1921,7 @@ I punti aperti che riguardano la sicurezza non sono elencati qui: sono nei file 
 **Sito pubblico**
 - Controllo automatico a ogni push: validazione dei JSON, immagini citate che esistono, build.
 - Togliere i file residui (punto 9 della sezione precedente) e la dipendenza inutilizzata.
-- Completare o togliere le tredici immagini mancanti dei topic.
+- Completare o togliere le immagini mancanti dei topic: le tredici di sezione e quella della card del topic Liver.
 - Parole chiave dei topic confrontate per parola intera.
 - Uno script unico di pubblicazione che faccia build, controllo della dimensione, commit, i tre canali e le verifiche finali.
 - Conversione automatica delle immagini (WebP) al momento dell'aggiunta.

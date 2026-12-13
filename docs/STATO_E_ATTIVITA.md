@@ -43,15 +43,16 @@ Questo file invecchia in fretta: chi chiude un'attività la toglie da qui e aggi
    Controllo: `SELECT tgname FROM pg_trigger WHERE tgname = 'bookings_enforce_closures';` deve restituire una riga.
 6. **Condividere il calendario Google delle assenze** con i membri, in sola lettura. **[C]**
 7. **Al passaggio di consegne:** cambiare l'indirizzo di risposta (`reply_to`) dei recap via e-mail (manuale, sezione 22.2). **[C]**
+8. **Topic Liver: mancano due immagini.** `public/images/research/liver.jpg` (immagine della card nella pagina Research: oggi la card mostra un riquadro grigio, su desktop e su telefono) e `public/images/research/liver-dili.jpg` (figura dell'unica sezione nella pagina del topic, che esce senza figura). **[P]** visto in locale il 13/12/2026 a 1440 e a 390 px. Nel progetto non esiste un'immagine adatta, nemmeno in `assets-originals/`. Deciso da Marco il 13/12/2026: per ora resta così; quando sarà disponibile un'immagine adatta si valuterà come usarla. `research.json` indica già i due percorsi: basterà aggiungere i file.
 
 ### Documentazione per il passaggio a Claude Code
 
-8. `docs/ARCHITETTURA.md`, `docs/DEPLOY.md`, `docs/STATO_E_ATTIVITA.md` e `CLAUDE.md` (nuovi), con le modifiche collegate a `README.md`, `MANUALE_SITO.md` e alla regola di Cursor, sono stati scritti il 13/12/2026 e approvati da Marco prima del commit. Push e sincronizzazione su GitLab avvengono solo su sua richiesta. **[P]**
+9. `docs/ARCHITETTURA.md`, `docs/DEPLOY.md`, `docs/STATO_E_ATTIVITA.md` e `CLAUDE.md` (nuovi), con le modifiche collegate a `README.md`, `MANUALE_SITO.md` e alla regola di Cursor, sono stati scritti il 13/12/2026 e approvati da Marco prima del commit. Push e sincronizzazione su GitLab avvengono solo su sua richiesta. **[P]**
 
 ### Da decidere
 
-9. **Due serie di istruzioni per assistenti:** `.cursor/rules/site-operations.mdc` (Cursor) e `CLAUDE.md`. Se si lavora solo con Claude Code, decidere se mantenere la prima: due copie tendono a divergere.
-10. **`npm run publish:all`, `publish:github`, `deploy`** e il job `deploy_ftp` di GitLab: esistono ma sono fuori dalla procedura (vedi [`DEPLOY.md`](DEPLOY.md), sezione 5). Decidere se tenerli.
+10. **Due serie di istruzioni per assistenti:** `.cursor/rules/site-operations.mdc` (Cursor) e `CLAUDE.md`. Se si lavora solo con Claude Code, decidere se mantenere la prima: due copie tendono a divergere.
+11. **`npm run publish:all`, `publish:github`, `deploy`** e il job `deploy_ftp` di GitLab: esistono ma sono fuori dalla procedura (vedi [`DEPLOY.md`](DEPLOY.md), sezione 5). Decidere se tenerli.
 
 ## 3. Problemi noti
 
@@ -60,6 +61,7 @@ Confermati oggi nel codice. Nessuno è urgente.
 **Sito pubblico**
 
 - In `research.json` tredici sezioni indicano un'immagine che non esiste in `public/`. Due hanno un video al suo posto; le altre undici escono senza figura. **[P]**
+- Sempre in `research.json`, il topic Liver indica come immagine della card `liver.jpg`, che non esiste: nella pagina Research la card mostra un riquadro grigio (vedi attività 8). È l'unica delle dodici card senza immagine. **[P]** 13/12/2026
 - Pubblicazioni correlate ai topic: il confronto è per parti di parola. Nel topic Liver quattro degli undici articoli sono trovati per la parola "delivery"; il topic Respiratory non ne trova nessuno. **[P]**
 - Pagina Network: i due link verso Grants e Contact sono scritti senza prefisso (`href="/grants"`, `href="/contact"`) e quindi non funzionano sul mirror GitHub. In produzione sì. **[V]**
 - Non esistono test automatici. **[V]**

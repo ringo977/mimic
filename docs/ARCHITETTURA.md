@@ -103,7 +103,24 @@ Non ci sono fogli di stile per componente né CSS modules: lo stile è fatto con
 
 **`leaflet/dist/leaflet.css`**, importato da `components/NetworkMap.tsx`. **[V]**
 
-Livelli (`z-index`) in uso, da rispettare se si aggiungono elementi fissi: sfondo 0, barra di navigazione 40–50, `ScrollToTop` 40, Lab Manager 60–70, finestre del Lab Manager 90, banner dei cookie 9999, link "Skip" 10000. **[V]**
+Livelli (`z-index`) in uso, da rispettare se si aggiungono elementi fissi. **[V]** ricontrollati il 13/12/2026
+
+| Livello | Che cosa |
+|---|---|
+| 0 | Sfondo (`GridBackground`) |
+| 40 | Barra di navigazione, `ScrollToTop` |
+| 50 | Fascia superiore della barra di navigazione su schermo stretto; menu a tendina di `CiteButton` |
+| 60 | Finestre del sito pubblico (`NewsCard`, `PICard`, `TeamCard`); schermata del Lab Manager (`LabApp`, `AuthShell`, caricamento in `LabContext`) |
+| 61 | Barra in basso del Lab Manager su schermo stretto |
+| 70 | Menu laterale del Lab Manager su schermo stretto |
+| 80 | Finestre delle pagine del Lab Manager (la maggior parte) |
+| 90 | Finestre che si aprono sopra le altre: `ConfirmDialog`, `HistoryPanel`, `ReagentQrModal`, `WithdrawVialModal`, due finestre in `LabApp` |
+| 95 | Avviso di errore del Lab Manager (`LabContext`) |
+| 100 | Avviso di conferma di `CiteButton` |
+| 9999 | Banner dei cookie |
+| 10000 | Link "Skip to main content" |
+
+Dentro le singole pagine ci sono anche livelli bassi (1–30) per gli elementi sovrapposti dei calendari: valgono solo all'interno del loro riquadro.
 
 ## 6. JavaScript condiviso
 
@@ -146,7 +163,7 @@ Le animazioni (`framer-motion`) sono in `Hero`, `ResearchCard`, `NewsCard`, `Pub
 
 - **Ingresso.** `app/lab/page.tsx` carica `components/lab/LabApp.tsx` solo nel browser. `app/lab/layout.tsx` rende la sezione non indicizzabile e inserisce uno script che, con `?switch_account=1`, cancella la sessione salvata e ricarica `/lab/`. **[V]**
 - **Schermo.** `LabApp` copre l'intera finestra (`fixed inset-0 z-[60]`): menu e footer del sito pubblico esistono ancora sotto, ma non si vedono. **[V]**
-- **Stato.** `components/lab/LabContext.tsx` tiene i dati caricati e le azioni; le pagine (`DashboardPage`, `InstrumentsPage`, `ReagentsPage`, `CryoPage`, `WishlistPage`, `ManualsPage`, `TeamPage`, `AbsencesPage`, `LogPage`, `SiteStatsPage`, `AdminPage`) sono schede elencate in `LabApp.tsx`, alcune visibili solo con un permesso. **[V]**
+- **Stato.** `components/lab/LabContext.tsx` tiene i dati caricati e le azioni; le pagine (`DashboardPage`, `InstrumentsPage`, `ReagentsPage`, `CryoPage`, `WishlistPage`, `ManualsPage`, `TeamPage`, `AbsencesPage`, `LogPage`, `SiteStatsPage`, `AdminPage`) sono schede elencate in `LabApp.tsx`, alcune visibili solo con un permesso. Le schede del menu sono dodici e le pagine undici: la scheda "Database" non ha un componente suo, è `LogPage` aperta con `showDatabase`, ed è visibile solo con il permesso `canViewDatabase`. **[V]**
 - **Regole.** Tipi, ruoli e permessi sono in `data/lab-data.ts`. Le stesse regole sono applicate anche dal database (funzioni, trigger e politiche definite negli script SQL): il controllo nel browser serve all'interfaccia, quello nel database è la protezione vera. Una regola va cambiata **in entrambi i posti**. **[V]** per il codice e gli script · **[C]** che il database in produzione corrisponda agli script
 - **Dati.** `lib/supabase-data.ts`, `lib/supabase-users.ts`; i PDF dei manuali stanno in un contenitore privato chiamato `manuals` e si aprono con un indirizzo firmato a tempo (`lib/supabase-storage.ts`). **[V]**
 - **Collegamento a Supabase.** Indirizzo del progetto e chiave pubblica (anon) sono valori predefiniti in `lib/supabase.ts`, sostituibili con `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Gli stessi due valori sono ripetuti in `components/SiteAnalytics.tsx`. Sono dati pubblici per natura: la protezione sta nelle politiche del database. **[V]**
@@ -192,7 +209,7 @@ Da `package.json` e `package-lock.json`. **[V]**
 3. **`basePath`.** Il build per la produzione ha prefisso vuoto (`npm run build:polimi`), quello per GitHub Pages `/mimic` (`npm run build`). I link fatti con `next/link` ricevono il prefisso da soli; immagini e indirizzi scritti a mano devono usare `siteBasePath`. Dimenticarlo non si nota in locale né in produzione, ma rompe il mirror GitHub. **[V]**
 4. **Caricare in produzione il build sbagliato.** `SKIP_BUILD=1 npm run sync:polimi` carica la cartella `out/` così com'è: se l'ultimo build è stato `npm run build` (prefisso `/mimic`), il sito in produzione perde stili e immagini. **[V]** logica dello script
 5. **I JSON non sono validati.** TypeScript ricava i tipi dal contenuto dei file: un campo mancante o un errore di sintassi emerge solo al build, o come elemento vuoto in pagina. Publications e News vogliono le voci nuove in cima e un `id` intero non ripetuto (oggi nessun doppione). **[V]** · **[P]**
-6. **Topic di ricerca.** Lo `slug` diventa l'indirizzo della pagina; l'immagine o il video di una sezione compaiono solo se il file esiste in `public/` al momento del build, altrimenti la sezione esce senza figura e senza errori. Le pubblicazioni correlate si trovano cercando le parole di `pubKeywords` dentro i titoli, anche come parte di parola. **[V]**
+6. **Topic di ricerca.** Lo `slug` diventa l'indirizzo della pagina; l'immagine o il video di una sezione compaiono solo se il file esiste in `public/` al momento del build, altrimenti la sezione esce senza figura e senza errori. Per l'immagine della card di un topic (`ResearchCard`, pagine Research e Home) questo controllo non c'è: se il file manca, la card mostra un riquadro grigio, sempre senza errori (oggi succede al topic Liver). Le pubblicazioni correlate si trovano cercando le parole di `pubKeywords` dentro i titoli, anche come parte di parola. **[V]**
 7. **Regole del Lab Manager in due posti** (browser e database), vedi sezione 8. **[V]**
 8. **Dimensione di `out/`:** deve restare sotto 100 MB (limite di GitLab Pages secondo il manuale). Oggi 43 MB. **[P]** dimensione · **[C]** limite
 9. **Host canonico scritto in quattro file:** `app/layout.tsx`, `app/sitemap.ts`, `app/robots.ts`, `lib/site-contacts.ts`. **[V]**
