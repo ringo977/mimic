@@ -1,6 +1,6 @@
 # Stato del progetto e attività
 
-Aggiornato al 13/12/2026. Contiene solo ciò che si può confermare: dal codice, da un comando eseguito, oppure da una fonte indicata. L'elenco completo dei limiti noti è in [`MANUALE_SITO.md`](../MANUALE_SITO.md), sezione 31.
+Aggiornato al 13/12/2026 (attività 12 e 13 aggiunte lo stesso giorno). Contiene solo ciò che si può confermare: dal codice, da un comando eseguito, oppure da una fonte indicata. L'elenco completo dei limiti noti è in [`MANUALE_SITO.md`](../MANUALE_SITO.md), sezione 31.
 
 **Come leggere le sigle**
 
@@ -53,6 +53,12 @@ Questo file invecchia in fretta: chi chiude un'attività la toglie da qui e aggi
 
 10. **Due serie di istruzioni per assistenti:** `.cursor/rules/site-operations.mdc` (Cursor) e `CLAUDE.md`. Se si lavora solo con Claude Code, decidere se mantenere la prima: due copie tendono a divergere.
 11. **`npm run publish:all`, `publish:github`, `deploy`** e il job `deploy_ftp` di GitLab: esistono ma sono fuori dalla procedura (vedi [`DEPLOY.md`](DEPLOY.md), sezione 5). Decidere se tenerli.
+12. **Lab Manager: proposte del 2026 da valutare.** Vengono da conversazioni di settembre–ottobre 2026 **[C]**; accanto a ciascuna c'è ciò che si è trovato, o non trovato, nel codice il 13/12/2026 con una ricerca **[V]**. Una ricerca senza risultati non dimostra che il lavoro non sia stato fatto in un'altra forma. Sono modifiche al Lab Manager: ciascuna va decisa e chiesta in modo specifico.
+    - *Segnalare un guasto di uno strumento* (stato aperto o risolto, avviso a chi prenota, collegamento diretto allo strumento): nessuna traccia trovata in `components/lab/`, `lib/` e `scripts/`.
+    - *Messaggi di conferma dopo ogni operazione e annullamento rapido di un prelievo di reagente*: nessun componente per i messaggi di conferma trovato nel Lab Manager. Esiste però la cronologia (`components/lab/HistoryPanel.tsx`), che permette di riportare una riga a una versione precedente: da valutare se basta.
+    - *Registro attività oltre le ultime 500 righe* (un avviso, oppure "carica altre"): `fetchLogEntries` in `lib/supabase-data.ts` carica ancora al massimo 500 righe; il limite è descritto nel manuale. Non ho cercato se la pagina lo segnali a chi la usa.
+    - *Dividere `components/lab/AdminPage.tsx` in un file per scheda*: oggi è un file unico di 3003 righe; non esiste una cartella `components/lab/admin/`.
+13. **Lab Manager: verificare le finestre con la tastiera.** In sei pagine (`WishlistPage`, `ReagentsPage`, `DashboardPage`, `CryoPage`, `AbsencesPage`, `InstrumentsPage`) alcune finestre sono scritte direttamente nella pagina e non usano la gestione condivisa di fuoco, tasto Escape e ruolo di finestra (`components/ui/useDialogA11y.ts`), che le altre finestre del Lab Manager usano. **[V]** con una ricerca nel codice. Il comportamento nel browser non è stato provato: da controllare prima di decidere se intervenire.
 
 ## 3. Problemi noti
 
