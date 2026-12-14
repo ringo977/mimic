@@ -1,6 +1,6 @@
 # Stato del progetto e attività
 
-Aggiornato al 13/12/2026 (attività 12 e 13 aggiunte lo stesso giorno); il 14/12/2026 è stato registrato il deploy FTPS riuscito (riga "Produzione" e attività 1 e 3) l'esito delle prove sul sito vero (attività 3) e l'esecuzione dello script SQL di dicembre (attività 2). Contiene solo ciò che si può confermare: dal codice, da un comando eseguito, oppure da una fonte indicata. L'elenco completo dei limiti noti è in [`MANUALE_SITO.md`](../MANUALE_SITO.md), sezione 31.
+Aggiornato al 13/12/2026 (attività 12 e 13 aggiunte lo stesso giorno); il 14/12/2026 è stato registrato il deploy FTPS riuscito (riga "Produzione" e attività 1 e 3) l'esito delle prove sul sito vero (attività 3) l'esecuzione dello script SQL di dicembre (attività 2) e la chiusura delle attività 4 e 5. Contiene solo ciò che si può confermare: dal codice, da un comando eseguito, oppure da una fonte indicata. L'elenco completo dei limiti noti è in [`MANUALE_SITO.md`](../MANUALE_SITO.md), sezione 31.
 
 **Come leggere le sigle**
 
@@ -37,8 +37,8 @@ Questo file invecchia in fretta: chi chiude un'attività la toglie da qui e aggi
 2. **Chiusa il 14/12/2026: `scripts/supabase-2026-12-signup-code-on-reactivation.sql` è stato eseguito in produzione.** Il controllo fatto da Marco dal SQL Editor di Supabase il 14/12/2026 dava `trigger_on_every_change = false` (script non eseguito); Marco lo ha eseguito lo stesso giorno e la query di controllo che chiude lo script ha poi dato `trigger_on_every_change = true`, `stray_codes = 0`, `active_without_account_or_code = 0`. **[P]** 14/12/2026, valori riferiti da Marco. Il rientro di un alumno non è stato provato sul database vero. **[C]**
    Controllo: `SELECT tgattr::text = '' FROM pg_trigger WHERE tgname = 'trg_lab_issue_signup_code';` deve restituire `true`.
 3. **Chiusa il 14/12/2026: prova sul sito vero delle due correzioni del Lab Manager** (in linea dal deploy del 14/12/2026). Provate da Marco su `www.mimic.polimi.it`: Home → Documents Available apre il PDF; Admin → Backup → Download All PDFs (ZIP) scarica lo ZIP. **[P]** 14/12/2026: lo ZIP scaricato è integro, contiene 4 PDF (1 in `Manuals`, 3 in `Other`) e `manifest.json`, senza cartella `trash`. In passato è stato cancellato almeno un manuale (indicato da Marco), quindi la cartella `trash/` esisteva e la correzione è stata messa alla prova. Marco non ha visto il messaggio verde "PDFs downloaded successfully": secondo il codice resta visibile 5 secondi dopo l'avvio dello scaricamento; non riverificato sul sito vero. **[C]**
-4. **Pubblicazione 108:** confermare la forma del quarto autore. Sul sito è "Torres Garcia, R."; l'editore lo indicizza come "Garcia, R.T.". **[C]**
-5. **Confermare che `scripts/supabase-2026-11-closure-days.sql` sia stato eseguito.** **[C]**
+4. **Chiusa il 14/12/2026: pubblicazione 108, forma del quarto autore.** Deciso da Marco: resta il doppio cognome, "Torres Garcia, R.", come è già sul sito (l'editore lo indicizza come "Garcia, R.T."). Nessuna modifica a `publications.json`.
+5. **Chiusa il 14/12/2026: `scripts/supabase-2026-11-closure-days.sql` risulta eseguito in produzione.** Controllo fatto da Marco dal SQL Editor di Supabase: il trigger `bookings_enforce_closures` e la funzione `lab_closure_on` esistono, e `app_settings` contiene 2 periodi di chiusura. **[P]** 14/12/2026, valori riferiti da Marco
    Controllo: `SELECT tgname FROM pg_trigger WHERE tgname = 'bookings_enforce_closures';` deve restituire una riga.
 6. **Condividere il calendario Google delle assenze** con i membri, in sola lettura. **[C]**
 7. **Al passaggio di consegne:** cambiare l'indirizzo di risposta (`reply_to`) dei recap via e-mail (manuale, sezione 22.2). **[C]**

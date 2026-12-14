@@ -1908,8 +1908,8 @@ I punti aperti che riguardano la sicurezza non sono elencati qui: sono nei file 
 ### In sospeso al 12/12/2026
 - Chiuso il 14/12/2026: il deploy in produzione delle correzioni del 12/12/2026 (Home → Documents Available, Export PDFs). Il 12/12 il server FTP aveva rifiutato l'accesso ("530 Login incorrect") perché la password FTP era scaduta; con la nuova password in `deploy.polimi.env` il deploy del 14/12/2026 è riuscito. Le due correzioni sono state provate sul sito vero lo stesso giorno, con esito positivo.
 - Chiuso il 14/12/2026: `scripts/supabase-2026-12-signup-code-on-reactivation.sql` è stato eseguito in produzione quel giorno dal SQL Editor; prima non lo era. La query di controllo che chiude lo script ha dato `trigger_on_every_change = true`, `stray_codes = 0`, `active_without_account_or_code = 0`.
-- Pubblicazione 108 (Advanced Biology): confermare come scrivere il quarto autore. Sul sito è "Torres Garcia, R."; l'editore lo indicizza come "Garcia, R.T.".
-- Confermare che `scripts/supabase-2026-11-closure-days.sql` sia stato eseguito. Controllo: `SELECT tgname FROM pg_trigger WHERE tgname = 'bookings_enforce_closures';` deve restituire una riga.
+- Chiuso il 14/12/2026: pubblicazione 108 (Advanced Biology), forma del quarto autore. Deciso da Marco: resta "Torres Garcia, R." (doppio cognome), come è sul sito; l'editore lo indicizza come "Garcia, R.T.".
+- Chiuso il 14/12/2026: `scripts/supabase-2026-11-closure-days.sql` risulta eseguito in produzione (il trigger `bookings_enforce_closures` esiste, 2 periodi di chiusura in `app_settings`).
 - Condividere il calendario Google delle assenze con i membri, in sola lettura.
 - Cancellare (o custodire) il file della chiave del service account scaricato durante la configurazione.
 - Al passaggio di consegne: cambiare `reply_to` dei recap ([sezione 22.2](#222-recap-e-mail)).
