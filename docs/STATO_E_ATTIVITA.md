@@ -1,6 +1,6 @@
 # Stato del progetto e attività
 
-Aggiornato al 13/12/2026 (attività 12 e 13 aggiunte lo stesso giorno). Contiene solo ciò che si può confermare: dal codice, da un comando eseguito, oppure da una fonte indicata. L'elenco completo dei limiti noti è in [`MANUALE_SITO.md`](../MANUALE_SITO.md), sezione 31.
+Aggiornato al 13/12/2026 (attività 12 e 13 aggiunte lo stesso giorno); il 14/12/2026 è stato registrato il deploy FTPS riuscito (riga "Produzione" e attività 1 e 3). Contiene solo ciò che si può confermare: dal codice, da un comando eseguito, oppure da una fonte indicata. L'elenco completo dei limiti noti è in [`MANUALE_SITO.md`](../MANUALE_SITO.md), sezione 31.
 
 **Come leggere le sigle**
 
@@ -17,7 +17,7 @@ Questo file invecchia in fretta: chi chiude un'attività la toglie da qui e aggi
 | Cosa | Stato | |
 |---|---|---|
 | Repository | Alla stesura di questi documenti `main` era al commit `a156e5c`, uguale a `origin/main` su GitHub; i documenti sono nel commit successivo | **[P]** |
-| Produzione `www.mimic.polimi.it` | Risponde `200` su `/`, `/news/`, `/lab/`. In linea c'è il build del **2/12/2026** | **[P]** |
+| Produzione `www.mimic.polimi.it` | Risponde `200` su `/`, `/news/`, `/lab/`, `/research/`, `/team/`, `/publications/`. In linea c'è il build del **14/12/2026** (deploy FTPS di quel giorno, dal commit `8b03705`), che contiene le correzioni del 12/12 | **[P]** 14/12/2026 |
 | Mirror GitHub Pages | Risponde `200`; ultime esecuzioni del workflow riuscite (12/12/2026). Contiene già le correzioni del 12/12 | **[P]** |
 | Mirror GitLab | Sincronizzato il 12/12/2026. Stato della pipeline e di Pages non verificato | **[P]** 12/12 · **[C]** |
 | Controllo dei tipi | `npx tsc --noEmit`: nessun errore | **[P]** |
@@ -33,11 +33,10 @@ Questo file invecchia in fretta: chi chiude un'attività la toglie da qui e aggi
 
 ### In attesa di Marco o di terzi
 
-1. **Deploy in produzione delle correzioni del 12/12/2026** (commit `330f914`: i PDF nella Home del Lab Manager, l'esportazione dei PDF). Il 12/12 il server FTP ha rifiutato l'accesso con `530 Login incorrect` perché la password FTP era scaduta; è attesa una nuova password. Quando arriva: Marco aggiorna `deploy.polimi.env` (password tra apici singoli) e chiede il deploy (`npm run deploy:polimi`). Fino ad allora nessun tentativo di accesso al server. **[P]** l'errore · causa indicata da Marco il 13/12/2026
-   Controllo: `curl -sI https://www.mimic.polimi.it/lab/index.html | grep -i last-modified` deve dare la data del deploy.
+1. **Chiusa il 14/12/2026: deploy in produzione delle correzioni del 12/12/2026** (commit `330f914`: i PDF nella Home del Lab Manager, l'esportazione dei PDF). Il 12/12 il server FTP aveva rifiutato l'accesso con `530 Login incorrect` perché la password FTP era scaduta. Il 14/12 Marco ha messo la nuova password in `deploy.polimi.env` e il deploy è riuscito al primo tentativo. **[P]** 14/12/2026: `Last-Modified` di `/lab/index.html` = 14/12/2026 09:18 GMT; `index.html` in linea identico a quello del build. La voce resta qui solo per non cambiare la numerazione delle altre.
 2. **`scripts/supabase-2026-12-signup-code-on-reactivation.sql`: non è stato possibile verificare se sia stato eseguito in produzione.** **[C]** Va controllato dal SQL Editor di Supabase con la query qui sotto; se non risulta eseguito, va eseguito dopo "Snapshot now" ed "Export Database".
    Controllo: `SELECT tgattr::text = '' FROM pg_trigger WHERE tgname = 'trg_lab_issue_signup_code';` deve restituire `true`.
-3. **Provare sul sito vero le due correzioni del Lab Manager**, dopo il punto 1: Home → Documents Available apre il PDF; Admin → Backup → Export PDFs produce lo ZIP. Sono state provate solo su copie locali. **[C]**
+3. **Provare sul sito vero le due correzioni del Lab Manager** (in linea dal deploy del 14/12/2026): Home → Documents Available apre il PDF; Admin → Backup → Export PDFs produce lo ZIP. Sono state provate solo su copie locali. **[C]**
 4. **Pubblicazione 108:** confermare la forma del quarto autore. Sul sito è "Torres Garcia, R."; l'editore lo indicizza come "Garcia, R.T.". **[C]**
 5. **Confermare che `scripts/supabase-2026-11-closure-days.sql` sia stato eseguito.** **[C]**
    Controllo: `SELECT tgname FROM pg_trigger WHERE tgname = 'bookings_enforce_closures';` deve restituire una riga.

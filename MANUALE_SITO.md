@@ -1898,7 +1898,7 @@ Stato al 12/12/2026. Non sono urgenze: sono le cose che chi gestisce il sito dev
 14. **`docs/policy-assenze.html`** è una bozza di luglio 2026, in parte superata.
 15. **La CLI `supabase`** non funziona sul Mac usato finora: la Edge Function si pubblica dalla dashboard.
 
-Corretti il 12/12/2026, da provare una volta sul sito vero perché le prove sono state fatte su copie locali:
+Corretti il 12/12/2026 e in linea dal deploy del 14/12/2026; da provare una volta sul sito vero perché le prove sono state fatte su copie locali:
 - **Home → Documents Available:** i PDF ora si aprono come dalla pagina Manuals (prima il link non portava a nulla).
 - **Export PDFs (ZIP):** non si interrompe più quando nel contenitore c'è la cartella `trash/` (cioè dopo la prima cancellazione di un manuale).
 - **Rientro di un alumno:** riceve un codice di registrazione nuovo, **dopo** che lo script `supabase-2026-12-signup-code-on-reactivation.sql` è stato eseguito in produzione.
@@ -1906,7 +1906,7 @@ Corretti il 12/12/2026, da provare una volta sul sito vero perché le prove sono
 I punti aperti che riguardano la sicurezza non sono elencati qui: sono nei file `ASSESSMENT_*.md`, che restano in locale.
 
 ### In sospeso al 12/12/2026
-- **Deploy in produzione delle correzioni del 12/12/2026** (Home → Documents Available, Export PDFs): quel giorno il server FTP ha rifiutato l'accesso ("530 Login incorrect") perché la password FTP era scaduta (aggiornamento del 13/12/2026). Il sito in linea è rimasto quello del 2/12; GitHub, GitLab e il mirror GitHub Pages sono aggiornati. È attesa una nuova password: quando arriva, aggiornare `deploy.polimi.env`, poi `npm run deploy:polimi`. Fino ad allora non tentare l'accesso. Controllo: `curl -sI https://www.mimic.polimi.it/lab/index.html | grep -i last-modified` deve dare la data del deploy.
+- Chiuso il 14/12/2026: il deploy in produzione delle correzioni del 12/12/2026 (Home → Documents Available, Export PDFs). Il 12/12 il server FTP aveva rifiutato l'accesso ("530 Login incorrect") perché la password FTP era scaduta; con la nuova password in `deploy.polimi.env` il deploy del 14/12/2026 è riuscito. Resta da provare sul sito vero ciò che è elencato qui sopra.
 - `scripts/supabase-2026-12-signup-code-on-reactivation.sql`: non è stato possibile verificare se sia stato eseguito in produzione. Se il controllo dice di no, eseguirlo (prima: Snapshot now ed Export Database). Controllo: `SELECT tgattr::text = '' FROM pg_trigger WHERE tgname = 'trg_lab_issue_signup_code';` deve restituire `true`.
 - Pubblicazione 108 (Advanced Biology): confermare come scrivere il quarto autore. Sul sito è "Torres Garcia, R."; l'editore lo indicizza come "Garcia, R.T.".
 - Confermare che `scripts/supabase-2026-11-closure-days.sql` sia stato eseguito. Controllo: `SELECT tgname FROM pg_trigger WHERE tgname = 'bookings_enforce_closures';` deve restituire una riga.

@@ -26,7 +26,7 @@ Che cosa è verificato:
 - La produzione risponde: `200` su `/`, `/news/`, `/lab/`; `mimic.polimi.it` rimanda con un 301 a `www.mimic.polimi.it`. **[P]** 13/12/2026
 - Il mirror GitHub Pages risponde `200` e le ultime esecuzioni del workflow sono riuscite. **[P]** 13/12/2026
 - L'ultimo push su GitHub e l'ultima sincronizzazione su GitLab sono riusciti. **[P]** 12/12/2026
-- L'ultimo deploy FTPS riuscito è del 2/12/2026. Il tentativo del 12/12/2026 è stato rifiutato dal server (`530 Login incorrect`) **[P]** perché la password FTP era scaduta (indicato da Marco il 13/12/2026). È attesa una nuova password: fino ad allora non si tentano accessi né deploy. Vedi [`STATO_E_ATTIVITA.md`](STATO_E_ATTIVITA.md).
+- L'ultimo deploy FTPS riuscito è del 14/12/2026 **[P]**: `Last-Modified` di `/lab/index.html` = 14/12/2026 09:18 GMT. Il tentativo del 12/12/2026 era stato rifiutato dal server (`530 Login incorrect`) perché la password FTP era scaduta (indicato da Marco il 13/12/2026); con la nuova password, messa da Marco in `deploy.polimi.env` il 14/12, l'accesso è riuscito al primo tentativo. Vedi [`STATO_E_ATTIVITA.md`](STATO_E_ATTIVITA.md).
 - L'indirizzo esatto del mirror GitLab Pages e il suo stato attuale. **[C]** I documenti lo indicano come `mimic-XXXXXX.pages.gitlab.polimi.it`; l'indirizzo che compare in `SITE_UPDATE_GUIDE.md` non ha risposto a una prova fatta il 13/12/2026 fuori dalla rete Polimi.
 
 ## 2. Procedura
@@ -57,7 +57,7 @@ npm run deploy:polimi
 for p in / /news/ /lab/; do curl -s -o /dev/null -w "%{http_code}  $p\n" "https://www.mimic.polimi.it$p"; done
 ```
 
-Tutti i comandi qui sopra sono stati eseguiti con successo in passato da questa cartella; l'ultima volta il 12/12/2026, tranne il passo 3. **[P]**
+Tutti i comandi qui sopra sono stati eseguiti con successo in passato da questa cartella; l'ultima volta il 12/12/2026 i passi 0–2, il 14/12/2026 i passi 0, 3 (nella variante `SKIP_BUILD=1 npm run sync:polimi`) e 4. **[P]**
 
 **Varianti**
 
@@ -75,7 +75,7 @@ Tutti i comandi qui sopra sono stati eseguiti con successo in passato da questa 
 2. Esegue `npm run build:polimi`, salvo `SKIP_BUILD=1`.
 3. Toglie da `out/` i file `.DS_Store` e `.gitkeep`.
 4. Se esiste `deploy.polimi.cert.pem`, verifica con quello il certificato del server; se manca, prosegue senza verifica e lo segnala.
-5. Primo tentativo: carica in una cartella provvisoria e la scambia con quella in linea. Su questo server fallisce sempre, perché la cartella superiore non è scrivibile: il messaggio "Swap deploy failed" è normale. **[C]** verificato il 26/09/2026 secondo il commento nello script
+5. Primo tentativo: carica in una cartella provvisoria e la scambia con quella in linea. Su questo server fallisce sempre, perché la cartella superiore non è scrivibile: il messaggio "Swap deploy failed" è normale. **[P]** rivisto il 14/12/2026 (`550 Create directory operation failed`); già verificato il 26/09/2026 secondo il commento nello script
 6. Ripiego, che è il percorso reale: **svuota** la cartella remota `htdocs-SSL/` e ricarica tutto `out/`.
 
 Conseguenze da conoscere:
@@ -121,7 +121,7 @@ A ogni push su `main` costruisce il sito con prefisso vuoto e `FORCE_NOINDEX=1` 
 
 ## 6. Che cosa non so
 
-1. **Ogni quanto scade la password FTP** e se la scadenza viene preannunciata. Il 12/12/2026 l'accesso è stato rifiutato perché era scaduta; è attesa quella nuova.
+1. **Ogni quanto scade la password FTP** e se la scadenza viene preannunciata. Il 12/12/2026 l'accesso è stato rifiutato perché era scaduta; quella nuova è in uso dal 14/12/2026.
 2. **L'indirizzo attuale del mirror GitLab Pages** e se l'ultima pipeline è riuscita (si vede in GitLab → Build → Pipelines e Deploy → Pages).
 3. **Se il runner di GitLab è ancora attivo** sul Mac.
 4. **La scadenza del token GitLab** in `deploy.gitlab.env`.
