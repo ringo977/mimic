@@ -1910,7 +1910,7 @@ I punti aperti che riguardano la sicurezza non sono elencati qui: sono nei file 
 - Chiuso il 14/12/2026: `scripts/supabase-2026-12-signup-code-on-reactivation.sql` è stato eseguito in produzione quel giorno dal SQL Editor; prima non lo era. La query di controllo che chiude lo script ha dato `trigger_on_every_change = true`, `stray_codes = 0`, `active_without_account_or_code = 0`.
 - Chiuso il 14/12/2026: pubblicazione 108 (Advanced Biology), forma del quarto autore. Deciso da Marco: resta "Torres Garcia, R." (doppio cognome), come è sul sito; l'editore lo indicizza come "Garcia, R.T.".
 - Chiuso il 14/12/2026: `scripts/supabase-2026-11-closure-days.sql` risulta eseguito in produzione (il trigger `bookings_enforce_closures` esiste, 2 periodi di chiusura in `app_settings`).
-- Condividere il calendario Google delle assenze con i membri, in sola lettura.
+- Chiuso il 14/12/2026: il calendario Google delle assenze è stato condiviso con i membri, in sola lettura.
 - Cancellare (o custodire) il file della chiave del service account scaricato durante la configurazione.
 - Al passaggio di consegne: cambiare `reply_to` dei recap ([sezione 22.2](#222-recap-e-mail)).
 

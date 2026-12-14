@@ -1,6 +1,6 @@
 # Stato del progetto e attività
 
-Aggiornato al 13/12/2026 (attività 12 e 13 aggiunte lo stesso giorno); il 14/12/2026 è stato registrato il deploy FTPS riuscito (riga "Produzione" e attività 1 e 3) l'esito delle prove sul sito vero (attività 3) l'esecuzione dello script SQL di dicembre (attività 2) e la chiusura delle attività 4 e 5. Contiene solo ciò che si può confermare: dal codice, da un comando eseguito, oppure da una fonte indicata. L'elenco completo dei limiti noti è in [`MANUALE_SITO.md`](../MANUALE_SITO.md), sezione 31.
+Aggiornato al 13/12/2026 (attività 12 e 13 aggiunte lo stesso giorno); il 14/12/2026 è stato registrato il deploy FTPS riuscito (riga "Produzione" e attività 1 e 3) l'esito delle prove sul sito vero (attività 3) l'esecuzione dello script SQL di dicembre (attività 2) e la chiusura delle attività 4, 5 e 6. Contiene solo ciò che si può confermare: dal codice, da un comando eseguito, oppure da una fonte indicata. L'elenco completo dei limiti noti è in [`MANUALE_SITO.md`](../MANUALE_SITO.md), sezione 31.
 
 **Come leggere le sigle**
 
@@ -40,7 +40,7 @@ Questo file invecchia in fretta: chi chiude un'attività la toglie da qui e aggi
 4. **Chiusa il 14/12/2026: pubblicazione 108, forma del quarto autore.** Deciso da Marco: resta il doppio cognome, "Torres Garcia, R.", come è già sul sito (l'editore lo indicizza come "Garcia, R.T."). Nessuna modifica a `publications.json`.
 5. **Chiusa il 14/12/2026: `scripts/supabase-2026-11-closure-days.sql` risulta eseguito in produzione.** Controllo fatto da Marco dal SQL Editor di Supabase: il trigger `bookings_enforce_closures` e la funzione `lab_closure_on` esistono, e `app_settings` contiene 2 periodi di chiusura. **[P]** 14/12/2026, valori riferiti da Marco
    Controllo: `SELECT tgname FROM pg_trigger WHERE tgname = 'bookings_enforce_closures';` deve restituire una riga.
-6. **Condividere il calendario Google delle assenze** con i membri, in sola lettura. **[C]**
+6. **Chiusa il 14/12/2026: calendario Google delle assenze condiviso** con i membri, in sola lettura. Fatto da Marco (riferito il 14/12/2026). **[C]** non verificabile dal repository
 7. **Al passaggio di consegne:** cambiare l'indirizzo di risposta (`reply_to`) dei recap via e-mail (manuale, sezione 22.2). **[C]**
 8. **Topic Liver: mancano due immagini.** `public/images/research/liver.jpg` (immagine della card nella pagina Research: oggi la card mostra un riquadro grigio, su desktop e su telefono) e `public/images/research/liver-dili.jpg` (figura dell'unica sezione nella pagina del topic, che esce senza figura). **[P]** visto in locale il 13/12/2026 a 1440 e a 390 px. Nel progetto non esiste un'immagine adatta, nemmeno in `assets-originals/`. Deciso da Marco il 13/12/2026: per ora resta così; quando sarà disponibile un'immagine adatta si valuterà come usarla. `research.json` indica già i due percorsi: basterà aggiungere i file.
 
