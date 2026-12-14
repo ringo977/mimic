@@ -1898,16 +1898,16 @@ Stato al 12/12/2026. Non sono urgenze: sono le cose che chi gestisce il sito dev
 14. **`docs/policy-assenze.html`** è una bozza di luglio 2026, in parte superata.
 15. **La CLI `supabase`** non funziona sul Mac usato finora: la Edge Function si pubblica dalla dashboard.
 
-Corretti il 12/12/2026 e in linea dal deploy del 14/12/2026. I primi due sono stati provati sul sito vero il 14/12/2026 con esito positivo; il terzo resta da provare, perché dipende dallo script indicato:
+Corretti il 12/12/2026 e in linea dal deploy del 14/12/2026. I primi due sono stati provati sul sito vero il 14/12/2026 con esito positivo; il terzo non è stato provato sul database vero:
 - **Home → Documents Available:** i PDF ora si aprono come dalla pagina Manuals (prima il link non portava a nulla).
 - **Export PDFs (ZIP):** non si interrompe più quando nel contenitore c'è la cartella `trash/` (cioè dopo la prima cancellazione di un manuale).
-- **Rientro di un alumno:** riceve un codice di registrazione nuovo, **dopo** che lo script `supabase-2026-12-signup-code-on-reactivation.sql` è stato eseguito in produzione.
+- **Rientro di un alumno:** riceve un codice di registrazione nuovo. Lo script `supabase-2026-12-signup-code-on-reactivation.sql` è stato eseguito in produzione il 14/12/2026 (controllo finale: `true`, `0`, `0`).
 
 I punti aperti che riguardano la sicurezza non sono elencati qui: sono nei file `ASSESSMENT_*.md`, che restano in locale.
 
 ### In sospeso al 12/12/2026
 - Chiuso il 14/12/2026: il deploy in produzione delle correzioni del 12/12/2026 (Home → Documents Available, Export PDFs). Il 12/12 il server FTP aveva rifiutato l'accesso ("530 Login incorrect") perché la password FTP era scaduta; con la nuova password in `deploy.polimi.env` il deploy del 14/12/2026 è riuscito. Le due correzioni sono state provate sul sito vero lo stesso giorno, con esito positivo.
-- `scripts/supabase-2026-12-signup-code-on-reactivation.sql`: non è stato possibile verificare se sia stato eseguito in produzione. Se il controllo dice di no, eseguirlo (prima: Snapshot now ed Export Database). Controllo: `SELECT tgattr::text = '' FROM pg_trigger WHERE tgname = 'trg_lab_issue_signup_code';` deve restituire `true`.
+- Chiuso il 14/12/2026: `scripts/supabase-2026-12-signup-code-on-reactivation.sql` è stato eseguito in produzione quel giorno dal SQL Editor; prima non lo era. La query di controllo che chiude lo script ha dato `trigger_on_every_change = true`, `stray_codes = 0`, `active_without_account_or_code = 0`.
 - Pubblicazione 108 (Advanced Biology): confermare come scrivere il quarto autore. Sul sito è "Torres Garcia, R."; l'editore lo indicizza come "Garcia, R.T.".
 - Confermare che `scripts/supabase-2026-11-closure-days.sql` sia stato eseguito. Controllo: `SELECT tgname FROM pg_trigger WHERE tgname = 'bookings_enforce_closures';` deve restituire una riga.
 - Condividere il calendario Google delle assenze con i membri, in sola lettura.

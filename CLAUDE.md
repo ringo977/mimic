@@ -104,7 +104,6 @@ Formato completo di ogni file: `MANUALE_SITO.md`, sezioni 8 e 9.
 Punti non verificabili dal codice, o in attesa di Marco o di terzi. Lo stato aggiornato è in `docs/STATO_E_ATTIVITA.md`.
 
 - Lo stato del deploy FTPS (ultimo deploy riuscito, eventuali blocchi in corso) è in `docs/STATO_E_ATTIVITA.md` e in `docs/DEPLOY.md`: consultali prima di parlare di pubblicazione. Non tentare accessi al server né deploy senza una richiesta di Marco.
-- Non è stato possibile verificare se `scripts/supabase-2026-12-signup-code-on-reactivation.sql` sia stato eseguito in produzione.
 - Il repository non dice quali script SQL siano stati eseguiti sul database vero: chiedilo, non darlo per scontato.
 - Indirizzo e stato del mirror GitLab Pages.
 - Se nella cartella del progetto c'è un promemoria privato locale (`ASSESSMENT_PROMEMORIA_PRIVATO_*.md`, ignorato da git), consultalo per le attività interne ancora aperte. Non copiarne né riportarne il contenuto in documenti pubblici senza una richiesta di Marco.
